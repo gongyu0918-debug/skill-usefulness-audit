@@ -1,14 +1,11 @@
 ---
 name: skill-usefulness-audit
-displayName: skill-usefulness-audit
 description: Audit or inventory installed agent-skill packages for cleanup using usage, overlap, burden, risk, and optional ablation/community evidence. Trigger only on explicit requests to review installed agent skills, analyze installed skill usage, or run a structure-only skill inventory; not for ordinary repository code review, general security audit, or human skills.
-summary: 用使用记录、功能重叠、消融结果和风险信号，帮你判断已安装的 Agent Skills 是否还值得保留；只给人工复核建议，不会自动删除。
 compatibility: AgentSkills-compatible; tested for Codex, OpenClaw, Hermes, and Claude Code. Requires Python 3.10+ for the bundled audit script.
 tags: ["audit","skills","ablation","agent-skills"]
 user-invocable: true
 disable-model-invocation: true
 argument-hint: "--skills-root PATH --usage-file FILE"
-license: MIT
 metadata: {"openclaw":{"skillKey":"skill-usefulness-audit","requires":{"bins":["python"]}},"hermes":{"category":"devtools","tags":["audit","skills","python"],"requires_toolsets":["terminal"]},"claude_code":{"manual_invocation":true}}
 ---
 
