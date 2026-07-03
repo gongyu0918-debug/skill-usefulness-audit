@@ -2161,9 +2161,10 @@ class SkillUsefulnessAuditTests(unittest.TestCase):
 
         bundled = SYNC_MODULE.bundle_frontmatter(source_text, "0.2.6")
 
-        self.assertIn("description: Audit installed skills.", bundled)
+        self.assertIn("description: 审计或盘点已安装的 Agent Skills", bundled)
         self.assertIn("version: 0.2.6", bundled)
         self.assertIn("# skill-usefulness-audit", bundled)
+        self.assertIn("## 中文说明", bundled)
 
     def test_sync_bundle_frontmatter_handles_real_yaml(self) -> None:
         source_text = (
@@ -2180,9 +2181,11 @@ class SkillUsefulnessAuditTests(unittest.TestCase):
 
         bundled = SYNC_MODULE.bundle_frontmatter(source_text, "0.2.8")
 
-        self.assertIn("Audit installed skills: usage, overlap, and risk. Keep review conservative.", bundled)
+        self.assertIn("description: 审计或盘点已安装的 Agent Skills", bundled)
         self.assertIn("displayName: skill-usefulness-audit", bundled)
         self.assertIn("summary: 用使用记录、功能重叠、消融结果和风险信号", bundled)
+        self.assertIn("## 中文说明", bundled)
+        self.assertIn("它不会自动删除、隔离或改写任何技能", bundled)
         self.assertIn("version: 0.2.8", bundled)
         self.assertIn("license: MIT", bundled)
         self.assertIn('tags: ["audit","skills","ablation","openclaw"]', bundled)
@@ -2259,7 +2262,8 @@ class SkillUsefulnessAuditTests(unittest.TestCase):
         bundle_script = (isolated_repo / "skill" / "scripts" / "skill_usefulness_audit.py").read_text(encoding="utf-8")
         self.assertIn("slug: skill-usefulness-audit", bundle_skill)
         self.assertIn(f"version: {CURRENT_VERSION}", bundle_skill)
-        self.assertIn("Audit or inventory installed agent-skill packages for cleanup", bundle_skill)
+        self.assertIn("description: 审计或盘点已安装的 Agent Skills", bundle_skill)
+        self.assertIn("## 中文说明", bundle_skill)
         self.assertIn('"requires":{"bins":["python"]}', bundle_skill)
         self.assertNotIn('"requires_toolsets":["terminal"]', bundle_skill)
         self.assertNotIn("Hermes", bundle_skill)

@@ -27,6 +27,30 @@ DEFAULT_SKILLHUB_SUMMARY_ZH = (
     "用使用记录、功能重叠、消融结果和风险信号，帮你判断已安装的 Agent Skills "
     "是否还值得保留；只给人工复核建议，不会自动删除。"
 )
+DEFAULT_SKILLHUB_DESCRIPTION_ZH = (
+    "审计或盘点已安装的 Agent Skills，基于使用记录、功能重叠、维护负担、风险信号"
+    "和可选消融/社区证据，提出保留、合并、删除或人工复核建议。仅在用户明确要求"
+    "审计已安装技能、分析技能使用情况或做结构盘点时使用；不要用于普通代码审查、"
+    "通用安全审计或人类技能评估。"
+)
+SKILLHUB_CHINESE_OVERVIEW = """## 中文说明
+
+这个 Skill 用来盘点已经安装的 Agent Skills，判断哪些值得继续保留，哪些只是重复、触发过宽、长期不用，哪些需要人工复核后再处理。
+
+它不会自动删除、隔离或改写任何技能。报告里的 `delete`、`merge-delete`、`quarantine-review` 都只是人工复核建议，不能直接当成删除指令。
+
+适合使用的场景：
+
+- 清理 Codex、OpenClaw 或其他 Agent 的已安装技能库。
+- 对比多个技能的功能重叠、使用频率和维护负担。
+- 在发布前检查技能包是否存在描述过长、引用污染、脚本异常、重复安装或触发边界不清等问题。
+- 根据用户提供的使用记录、历史记录、消融结果和社区数据生成可复核报告。
+
+不要用于普通仓库代码审查、通用安全审计、人类技能评估，也不要在用户没有明确要求审计已安装技能时自动触发。
+
+Routing note: Trigger only on explicit requests to review installed agent skills, analyze installed skill usage, or run a structure-only skill inventory; not for ordinary repository code review, general security audit, or human skills.
+
+"""
 OPENCLAW_NOTICE = """## ClawHub / OpenClaw Edition
 
 This ClawHub bundle is packaged for OpenClaw. Install it from an OpenClaw workspace with:
@@ -283,7 +307,6 @@ def parse_frontmatter(text: str) -> tuple[dict[str, object], str]:
 
 def bundle_frontmatter(source_text: str, version: str) -> str:
     source_frontmatter, body = parse_frontmatter(source_text)
-    description = " ".join(str(source_frontmatter.get("description", "") or "").split())
     homepage = github_homepage()
     metadata: dict[str, object] = {
         "openclaw": {
@@ -299,7 +322,7 @@ def bundle_frontmatter(source_text: str, version: str) -> str:
         "name": "skill-usefulness-audit",
         "slug": "skill-usefulness-audit",
         "displayName": "skill-usefulness-audit",
-        "description": description,
+        "description": DEFAULT_SKILLHUB_DESCRIPTION_ZH,
         "summary": " ".join(
             str(source_frontmatter.get("summary", "") or DEFAULT_SKILLHUB_SUMMARY_ZH).split()
         ),
@@ -431,8 +454,8 @@ def inject_openclaw_notice(body: str) -> str:
         return body
     lines = body.splitlines(keepends=True)
     if lines and lines[0].startswith("# "):
-        return lines[0] + "\n" + OPENCLAW_NOTICE + "".join(lines[1:])
-    return OPENCLAW_NOTICE + body
+        return lines[0] + "\n" + SKILLHUB_CHINESE_OVERVIEW + OPENCLAW_NOTICE + "".join(lines[1:])
+    return SKILLHUB_CHINESE_OVERVIEW + OPENCLAW_NOTICE + body
 
 
 def github_homepage() -> str | None:
