@@ -1794,6 +1794,15 @@ class SkillUsefulnessAuditTests(unittest.TestCase):
 
         self.assertEqual(skill["risk_level"], "none")
         self.assertEqual(skill["risk_flags"], [])
+        self.assertNotIn("script-maintenance-smell", skill["static_quality_flags"])
+        self.assertLess(skill["resource_metrics"]["scripts_count"], 20)
+
+    def test_audit_bundle_definition_files_do_not_flag_self_from_source_runtime(self) -> None:
+        skill = AUDIT_MODULE.scan_skill(REPO_ROOT / "skill" / "SKILL.md")
+
+        self.assertEqual(skill["risk_level"], "none")
+        self.assertEqual(skill["risk_flags"], [])
+        self.assertNotIn("script-maintenance-smell", skill["static_quality_flags"])
         self.assertLess(skill["resource_metrics"]["scripts_count"], 20)
 
     def test_scan_skill_reads_skill_markdown_once(self) -> None:
