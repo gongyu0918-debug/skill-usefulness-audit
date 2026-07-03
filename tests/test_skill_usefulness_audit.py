@@ -2181,7 +2181,10 @@ class SkillUsefulnessAuditTests(unittest.TestCase):
         bundled = SYNC_MODULE.bundle_frontmatter(source_text, "0.2.8")
 
         self.assertIn("Audit installed skills: usage, overlap, and risk. Keep review conservative.", bundled)
+        self.assertIn("displayName: skill-usefulness-audit", bundled)
+        self.assertIn("summary: 用使用记录、功能重叠、消融结果和风险信号", bundled)
         self.assertIn("version: 0.2.8", bundled)
+        self.assertIn("license: MIT", bundled)
         self.assertIn('tags: ["audit","skills","ablation","openclaw"]', bundled)
         self.assertIn("user-invocable: true", bundled)
         self.assertIn("disable-model-invocation: true", bundled)
@@ -2263,6 +2266,7 @@ class SkillUsefulnessAuditTests(unittest.TestCase):
         self.assertNotIn("Claude Code", bundle_skill)
         self.assertNotIn("## Host Compatibility", bundle_skill)
         self.assertNotIn("~/.hermes/skills", bundle_skill)
+        self.assertFalse((isolated_repo / "skill" / "LICENSE").exists())
         self.assertNotIn("~/.claude/skills", bundle_skill)
         self.assertFalse((isolated_repo / "skill" / "agents").exists())
         self.assertFalse((isolated_repo / "skill" / "agents" / "openai.yaml").exists())

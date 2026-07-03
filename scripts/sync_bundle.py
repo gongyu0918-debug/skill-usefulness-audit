@@ -23,6 +23,10 @@ SOURCE_DIR = REPO_ROOT / "codex-skill"
 BUNDLE_DIR = REPO_ROOT / "skill"
 VERSION_FILE = REPO_ROOT / "VERSION"
 TEXT_SUFFIXES = {".json", ".md", ".py", ".txt", ".yaml", ".yml"}
+DEFAULT_SKILLHUB_SUMMARY_ZH = (
+    "用使用记录、功能重叠、消融结果和风险信号，帮你判断已安装的 Agent Skills "
+    "是否还值得保留；只给人工复核建议，不会自动删除。"
+)
 OPENCLAW_NOTICE = """## ClawHub / OpenClaw Edition
 
 This ClawHub bundle is packaged for OpenClaw. Install it from an OpenClaw workspace with:
@@ -294,12 +298,17 @@ def bundle_frontmatter(source_text: str, version: str) -> str:
     output_frontmatter: dict[str, object] = {
         "name": "skill-usefulness-audit",
         "slug": "skill-usefulness-audit",
+        "displayName": "skill-usefulness-audit",
         "description": description,
+        "summary": " ".join(
+            str(source_frontmatter.get("summary", "") or DEFAULT_SKILLHUB_SUMMARY_ZH).split()
+        ),
         "version": version,
         "tags": ["audit", "skills", "ablation", "openclaw"],
         "user-invocable": True,
         "disable-model-invocation": True,
         "argument-hint": "--skills-root PATH --usage-file FILE",
+        "license": str(source_frontmatter.get("license", "") or "MIT"),
     }
     if homepage:
         output_frontmatter["homepage"] = homepage
@@ -482,7 +491,11 @@ def main(argv: list[str] | None = None) -> int:
 
     if BUNDLE_DIR.exists():
         shutil.rmtree(BUNDLE_DIR)
-    shutil.copytree(SOURCE_DIR, BUNDLE_DIR, ignore=shutil.ignore_patterns("__pycache__", "*.pyc", "agents"))
+    shutil.copytree(
+        SOURCE_DIR,
+        BUNDLE_DIR,
+        ignore=shutil.ignore_patterns("__pycache__", "*.pyc", "agents", "LICENSE"),
+    )
     normalize_text_tree(BUNDLE_DIR)
     apply_openclaw_script_overrides(BUNDLE_DIR)
 

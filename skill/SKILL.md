@@ -1,12 +1,15 @@
 ---
 name: skill-usefulness-audit
 slug: skill-usefulness-audit
+displayName: skill-usefulness-audit
 description: Audit or inventory installed agent-skill packages for cleanup using usage, overlap, burden, risk, and optional ablation/community evidence. Trigger only on explicit requests to review installed agent skills, analyze installed skill usage, or run a structure-only skill inventory; not for ordinary repository code review, general security audit, or human skills.
+summary: 用使用记录、功能重叠、消融结果和风险信号，帮你判断已安装的 Agent Skills 是否还值得保留；只给人工复核建议，不会自动删除。
 version: 0.3.9
 tags: ["audit","skills","ablation","openclaw"]
 user-invocable: true
 disable-model-invocation: true
 argument-hint: --skills-root PATH --usage-file FILE
+license: MIT
 homepage: https://github.com/gongyu0918-debug/skill-usefulness-audit
 metadata: {"openclaw":{"skillKey":"skill-usefulness-audit","requires":{"bins":["python"]},"homepage":"https://github.com/gongyu0918-debug/skill-usefulness-audit"}}
 ---
