@@ -180,5 +180,5 @@ python codex-skill/scripts/skill_usefulness_audit.py audit \
 
 ```bash
 python scripts/sync_bundle.py
-clawhub publish ./skill --slug skill-usefulness-audit --name "skill-usefulness-audit" --version 0.3.8 --tags latest,audit,skills,openclaw --changelog "Mitigate Hermes install-scan false positives and preserve fallback frontmatter parity"
+clawhub publish ./skill --slug skill-usefulness-audit --name "skill-usefulness-audit" --version 0.3.9 --tags latest,audit,skills,openclaw --changelog "Update review baseline notes and align source-bundle self-audit behavior"
 ```

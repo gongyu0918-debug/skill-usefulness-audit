@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.9
+
+- Update `AGENTS.md` with the 0.3.x review baseline and recently fixed issues for future GitHub-side maintainers
+- Align source-runtime self-audits of the OpenClaw bundle by treating `common.py` as this skill's audit-definition support file
+- Add a regression that prevents cross-edition self-audits from flagging this skill's own support code as `script-maintenance-smell`
+
 ## 0.3.8
 
 - Mitigate Hermes v0.17.0 install-scan false positives while preserving host prompt filtering and required-env readiness behavior
