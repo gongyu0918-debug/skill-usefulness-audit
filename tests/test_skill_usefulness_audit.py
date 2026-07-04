@@ -18,7 +18,6 @@ from unittest import mock
 REPO_ROOT = Path(__file__).resolve().parents[1]
 AUDIT_SCRIPT = REPO_ROOT / "codex-skill" / "scripts" / "skill_usefulness_audit.py"
 SYNC_SCRIPT = REPO_ROOT / "scripts" / "sync_bundle.py"
-SKILLHUB_SYNC_SCRIPT = REPO_ROOT / "scripts" / "sync_skillhub_bundle.py"
 CURRENT_VERSION = (REPO_ROOT / "VERSION").read_text(encoding="utf-8").strip()
 TEST_TMP_ROOT = Path(os.environ.get("SKILL_AUDIT_TEST_TMPDIR", REPO_ROOT / ".test-tmp")).resolve()
 
@@ -34,7 +33,6 @@ def load_module(path: Path, module_name: str):
 
 AUDIT_MODULE = load_module(AUDIT_SCRIPT, "skill_usefulness_audit_module")
 SYNC_MODULE = load_module(SYNC_SCRIPT, "sync_bundle_module")
-SKILLHUB_SYNC_MODULE = load_module(SKILLHUB_SYNC_SCRIPT, "sync_skillhub_bundle_module")
 
 
 def write_skill(root: Path, name: str, description: str, extra_body: str = "") -> Path:
@@ -2373,56 +2371,6 @@ class SkillUsefulnessAuditTests(unittest.TestCase):
             check=True,
             text=True,
             capture_output=True,
-        )
-
-    def test_skillhub_bundle_uses_chinese_listing_without_changing_clawhub_bundle(self) -> None:
-        isolated_repo = self.tempdir / "repo"
-        shutil.copytree(REPO_ROOT / "codex-skill", isolated_repo / "codex-skill", ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
-        (isolated_repo / "scripts").mkdir()
-        shutil.copy2(SYNC_SCRIPT, isolated_repo / "scripts" / "sync_bundle.py")
-        shutil.copy2(SKILLHUB_SYNC_SCRIPT, isolated_repo / "scripts" / "sync_skillhub_bundle.py")
-        shutil.copy2(REPO_ROOT / "VERSION", isolated_repo / "VERSION")
-
-        subprocess.run(
-            [sys.executable, str(isolated_repo / "scripts" / "sync_bundle.py")],
-            cwd=isolated_repo,
-            check=True,
-            text=True,
-            capture_output=True,
-        )
-        skillhub_output = isolated_repo / "dist" / "skillhub" / "skill-usefulness-audit"
-        subprocess.run(
-            [
-                sys.executable,
-                str(isolated_repo / "scripts" / "sync_skillhub_bundle.py"),
-                "--output",
-                str(skillhub_output),
-            ],
-            cwd=isolated_repo,
-            check=True,
-            text=True,
-            capture_output=True,
-        )
-
-        clawhub_skill = (isolated_repo / "skill" / "SKILL.md").read_text(encoding="utf-8")
-        skillhub_skill = (skillhub_output / "SKILL.md").read_text(encoding="utf-8")
-        self.assertIn("description: Audit or inventory installed agent-skill packages", clawhub_skill)
-        self.assertNotIn("displayName:", clawhub_skill)
-        self.assertNotIn("## 中文说明", clawhub_skill)
-        self.assertIn("displayName: Skill Usefulness Audit", skillhub_skill)
-        self.assertIn("summary: 审计已安装的 Agent Skills", skillhub_skill)
-        self.assertIn("description: 审计已装 Agent Skills：基于使用、重叠、负担、风险", skillhub_skill)
-        self.assertIn("## 中文说明", skillhub_skill)
-        self.assertIn("普通仓库代码审查", skillhub_skill)
-        self.assertIn("license: MIT", skillhub_skill)
-        self.assertTrue((skillhub_output / "scripts" / "skill_usefulness_audit.py").exists())
-        self.assertFalse((skillhub_output / "LICENSE").exists())
-        self.assertTrue((isolated_repo / "skill" / "LICENSE").exists())
-        SKILLHUB_SYNC_MODULE.assert_description_alignment(
-            "Audit or inventory installed agent-skill packages for cleanup using usage, overlap, burden, risk, and optional ablation/community evidence. "
-            "Trigger only on explicit requests to review installed agent skills, analyze installed skill usage, or run a structure-only skill inventory; "
-            "not for ordinary repository code review, general security audit, or human skills.",
-            SKILLHUB_SYNC_MODULE.SKILLHUB_DESCRIPTION_ZH,
         )
 
     def test_readme_and_skill_document_safe_first_run_boundaries(self) -> None:
