@@ -560,8 +560,11 @@ class SkillUsefulnessAuditTests(unittest.TestCase):
             str(ablation_path),
         )
 
-        self.assertIn("Delete Candidates", result.stdout)
+        self.assertIn("Recommended Delete Candidates", result.stdout)
         self.assertIn("tone-polisher", result.stdout)
+        self.assertIn("no recorded use", result.stdout)
+        self.assertIn("high overlap with tone-helper", result.stdout)
+        self.assertIn("ablation shows no clear gain", result.stdout)
 
     def test_history_fallback_tracks_mentions_as_weak_evidence(self) -> None:
         skills_root = self.tempdir / "skills"
@@ -1488,7 +1491,7 @@ class SkillUsefulnessAuditTests(unittest.TestCase):
         self.assertEqual(item["quality_penalty"], 2.5)
         self.assertGreater(item["quality_penalty_uncapped"], item["quality_penalty"])
         report = markdown_out.read_text(encoding="utf-8")
-        self.assertIn("| Skill | Burden | Uncapped | Flags | Evidence |", report)
+        self.assertIn("| Skill | Cost | Raw cost | Flags | Notes |", report)
         self.assertIn(f"{item['quality_penalty_uncapped']:.1f}", report)
 
     def test_script_failure_rate_respects_explicit_zero_executions(self) -> None:
@@ -1576,7 +1579,7 @@ class SkillUsefulnessAuditTests(unittest.TestCase):
         self.assertEqual(item["risk_level"], "none")
         self.assertNotIn("curl-pipe-shell", item["risk_flags"])
 
-    def test_install_gate_blocks_high_risk_new_installs_without_changing_action(self) -> None:
+    def test_risk_notice_flags_high_risk_skills_without_changing_action(self) -> None:
         skills_root = self.tempdir / "skills"
         skill_dir = write_skill(skills_root, "network-installer", "Install helpers by downloading scripts.")
         (skill_dir / "scripts" / "install.sh").write_text(
@@ -1590,7 +1593,7 @@ class SkillUsefulnessAuditTests(unittest.TestCase):
         self.assertEqual(item["risk_level"], "high")
         self.assertEqual(item["action"], "quarantine-review")
         self.assertEqual(item["install_gate"]["verdict"], "block-before-install")
-        self.assertIn("install", item["install_gate"]["reason"])
+        self.assertIn("pause use", item["install_gate"]["reason"])
 
     def test_api_skill_http_and_env_usage_does_not_escalate_static_risk(self) -> None:
         skills_root = self.tempdir / "skills"
@@ -1713,7 +1716,7 @@ class SkillUsefulnessAuditTests(unittest.TestCase):
         )
 
         report = markdown_out.read_text(encoding="utf-8")
-        self.assertIn("## Risk Review", report)
+        self.assertIn("## Risk Notes", report)
         self.assertIn("install-hook", report)
 
     def test_markdown_report_starts_with_decision_summary(self) -> None:
@@ -1746,13 +1749,13 @@ class SkillUsefulnessAuditTests(unittest.TestCase):
         self.assertIn("## Decision Summary", report)
         self.assertLess(report.index("## Decision Summary"), report.index("## Score Table"))
         self.assertIn("- Useful enough to keep: 1", report)
-        self.assertIn("- Watch for more evidence: 1", report)
-        self.assertIn("- Needs human review before trusting: 1", report)
-        self.assertIn("- New-install gates: 1", report)
+        self.assertIn("- Keep watching for now: 1", report)
+        self.assertIn("- Check risk before keeping: 1", report)
+        self.assertIn("- Risk needs attention: 1", report)
         self.assertIn("clean-keeper: `keep`", report)
         self.assertIn("needs-evidence: `observe-30d`", report)
         self.assertIn("network-installer: `quarantine-review`", report)
-        self.assertIn("block-before-install", report)
+        self.assertIn("high risk; pause use and fix it", report)
 
     def test_report_language_zh_cn_localizes_markdown_without_changing_json(self) -> None:
         skills_root = self.tempdir / "skills"
@@ -1801,17 +1804,118 @@ class SkillUsefulnessAuditTests(unittest.TestCase):
         report = zh_markdown.read_text(encoding="utf-8")
         self.assertIn("# 技能有用性审计", report)
         self.assertIn("## 决策摘要", report)
-        self.assertIn("先看结论；后面的表格用于人工复核和 agent 二次分析。", report)
+        self.assertIn("先看处理建议；每条建议的理由在后面的表格里。", report)
         self.assertIn("- 建议保留: 1", report)
-        self.assertIn("- 继续观察并补证据: 1", report)
-        self.assertIn("### 需要人工复核后再信任", report)
-        self.assertIn("clean-keeper: `keep`。分数 8.0; 12次调用; 近30天 8次调用; 缺少消融证据。", report)
-        self.assertIn("needs-evidence: `observe-30d`。分数 4.0; 没有匹配的使用数据; 缺少消融证据。", report)
+        self.assertIn("- 建议暂时观察: 1", report)
+        self.assertIn("### 建议先排查风险", report)
+        self.assertIn("clean-keeper: `keep`。分数 8.0; 12次调用; 近30天 8次调用; 还没有消融结果。", report)
+        self.assertIn("needs-evidence: `observe-30d`。分数 4.0; 没有匹配的使用记录; 还没有消融结果。", report)
         self.assertIn("network-installer: `quarantine-review`", report)
-        self.assertIn("安装门禁: block-before-install", report)
+        self.assertIn("风险提示: 高风险，先暂停使用并处理", report)
         self.assertIn("## 评分表", report)
-        self.assertIn("## 风险复核", report)
+        self.assertIn("## 风险提示", report)
         self.assertNotIn("## Decision Summary", report)
+
+    def test_markdown_report_lists_skipped_skill_directories_with_reason(self) -> None:
+        skills_root = self.tempdir / "skills"
+        write_skill(skills_root, "clean-keeper", "Summarize project notes into concise action lists.")
+        (skills_root / "draft-folder").mkdir()
+        system_skill = skills_root / ".system" / "official-helper"
+        system_skill.mkdir(parents=True)
+        (system_skill / "SKILL.md").write_text(
+            "---\nname: official-helper\ndescription: Built-in helper.\n---\n",
+            encoding="utf-8",
+        )
+        markdown_out = self.tempdir / "report.md"
+        json_out = self.tempdir / "report.json"
+
+        self.run_audit(
+            "--skills-root",
+            str(skills_root),
+            "--markdown-out",
+            str(markdown_out),
+            "--json-out",
+            str(json_out),
+        )
+
+        report = markdown_out.read_text(encoding="utf-8")
+        payload = json.loads(json_out.read_text(encoding="utf-8"))
+        self.assertIn("- Directories not audited: 2", report)
+        self.assertIn("## Not Audited", report)
+        self.assertIn("No SKILL.md; this audit only scores directories with a skill entry file.", report)
+        self.assertIn("System or built-in skill; skipped unless --include-system is used.", report)
+        self.assertEqual(len(payload["not_audited"]), 2)
+
+    def test_not_audited_duplicate_install_uses_plain_language(self) -> None:
+        skills_root = self.tempdir / "skills"
+        first = write_skill(skills_root, "audit-copy-a", "Audit installed skills.")
+        second = write_skill(skills_root, "audit-copy-b", "Audit installed skills.")
+        for skill_dir in (first, second):
+            skill_text = (skill_dir / "SKILL.md").read_text(encoding="utf-8")
+            (skill_dir / "SKILL.md").write_text(
+                skill_text.replace(
+                    "---\n",
+                    '---\nmetadata: {"openclaw":{"skillKey":"same-skill"}}\n',
+                    1,
+                ),
+                encoding="utf-8",
+            )
+        markdown_out = self.tempdir / "report.md"
+        json_out = self.tempdir / "report.json"
+
+        self.run_audit(
+            "--skills-root",
+            str(skills_root),
+            "--markdown-out",
+            str(markdown_out),
+            "--json-out",
+            str(json_out),
+        )
+
+        report = markdown_out.read_text(encoding="utf-8")
+        payload = json.loads(json_out.read_text(encoding="utf-8"))
+        self.assertIn("Same skill package was already audited once", report)
+        self.assertNotIn("install identity", report.lower())
+        self.assertEqual(payload["not_audited"][0]["reason"], "duplicate-skill-install")
+
+    def test_zh_delete_candidate_uses_plain_trigger_reason(self) -> None:
+        skills_root = self.tempdir / "skills"
+        write_skill(skills_root, "tone-polisher", "Rewrite text with polished tone and softer phrasing.")
+        write_skill(skills_root, "tone-helper", "Rewrite text with polished tone and softer phrasing.")
+        usage_path = self.tempdir / "usage.json"
+        usage_path.write_text(json.dumps({"tone-polisher": 0, "tone-helper": 0}), encoding="utf-8")
+        ablation_path = self.tempdir / "ablation.json"
+        ablation_path.write_text(
+            json.dumps(
+                [
+                    {
+                        "skill": "tone-polisher",
+                        "with_skill": {"pass": True, "score": 0.80},
+                        "without_skill": {"pass": True, "score": 0.80},
+                        "verdict": "same",
+                    }
+                ]
+            ),
+            encoding="utf-8",
+        )
+        markdown_out = self.tempdir / "report.md"
+
+        self.run_audit(
+            "--skills-root",
+            str(skills_root),
+            "--usage-file",
+            str(usage_path),
+            "--ablation-file",
+            str(ablation_path),
+            "--report-language",
+            "zh-CN",
+            "--markdown-out",
+            str(markdown_out),
+        )
+
+        report = markdown_out.read_text(encoding="utf-8")
+        self.assertIn("最终分很低", report)
+        self.assertNotIn("very low final score", report)
 
     def test_unknown_report_language_falls_back_to_english(self) -> None:
         skills_root = self.tempdir / "skills"

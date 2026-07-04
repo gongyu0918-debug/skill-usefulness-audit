@@ -43,14 +43,84 @@ def existing_paths(label: str, raw_paths: list[str] | None, strict: bool = False
     return existing
 
 
+def path_key(path: Path) -> str:
+    return os.path.normcase(str(path.resolve()))
+
+
+def add_not_audited_entry(
+    entries: list[dict[str, str]],
+    seen_paths: set[str],
+    path: Path,
+    reason: str,
+) -> None:
+    try:
+        resolved = path.resolve()
+    except OSError:
+        resolved = path
+    key = os.path.normcase(str(resolved))
+    if key in seen_paths:
+        return
+    seen_paths.add(key)
+    entries.append({"path": str(resolved), "reason": reason})
+
+
+def collect_not_audited_entries(
+    roots: list[Path],
+    audited_skill_files: list[Path],
+    include_system: bool,
+    dedupe_install_identity: bool,
+) -> list[dict[str, str]]:
+    audited = {path_key(path) for path in audited_skill_files}
+    entries: list[dict[str, str]] = []
+    seen_paths: set[str] = set()
+
+    if not include_system:
+        for root in roots:
+            if not root.exists():
+                continue
+            for skill_md in root.rglob("SKILL.md"):
+                if "/.system/" in skill_md.as_posix().lower():
+                    add_not_audited_entry(entries, seen_paths, skill_md.parent, "system-skipped")
+
+    if dedupe_install_identity:
+        for skill_md in discover_skill_files(roots, include_system, dedupe_install_identity=False):
+            if path_key(skill_md) not in audited:
+                add_not_audited_entry(entries, seen_paths, skill_md.parent, "duplicate-skill-install")
+
+    for root in roots:
+        if not root.exists() or (root / "SKILL.md").is_file():
+            continue
+        try:
+            children = sorted((item for item in root.iterdir() if item.is_dir()), key=lambda item: item.as_posix())
+        except OSError:
+            continue
+        for child in children:
+            if (child / "SKILL.md").is_file():
+                continue
+            if not include_system and child.name.lower() == ".system":
+                continue
+            if any(child.rglob("SKILL.md")):
+                continue
+            add_not_audited_entry(entries, seen_paths, child, "no-skill-entry")
+
+    return sorted(entries, key=lambda item: (item["reason"], item["path"]))
+
+
 def run_audit(args: argparse.Namespace) -> int:
     roots = [Path(item).expanduser().resolve() for item in (args.skills_root or [])]
     if not roots:
         roots = [root.resolve() for root in default_roots()]
+    dedupe_install_identity = not bool(getattr(args, "show_duplicate_installs", False))
     skill_files = discover_skill_files(
         roots,
         args.include_system,
-        dedupe_install_identity=not bool(getattr(args, "show_duplicate_installs", False)),
+        dedupe_install_identity=dedupe_install_identity,
+    )
+    not_audited = collect_not_audited_entries(
+        roots,
+        skill_files,
+        include_system=args.include_system,
+        dedupe_install_identity=dedupe_install_identity,
     )
     if not skill_files:
         print("No skills found.", file=sys.stderr)
@@ -354,6 +424,7 @@ def run_audit(args: argparse.Namespace) -> int:
         f"- {report_text(report_language, 'report_mode')}: {report_mode}",
         f"- {report_text(report_language, 'recommended_actions')}: {len(recommended_actions)}",
         f"- {report_text(report_language, 'delete_candidates')}: {len(delete_candidates)}",
+        f"- {report_text(report_language, 'not_audited_count')}: {len(not_audited)}",
         "",
         *decision_summary(ranked, language=report_language),
         "",
@@ -431,7 +502,7 @@ def run_audit(args: argparse.Namespace) -> int:
                 f"{item['quality_penalty']:.1f}",
                 f"{item['quality_penalty_uncapped']:.1f}",
                 short_risk_flags(list(item["quality_flags"])),
-                summarize_quality_evidence(list(item["quality_evidence"])),
+                summarize_quality_evidence(list(item["quality_evidence"]), language=report_language),
             ]
         )
 
@@ -454,7 +525,7 @@ def run_audit(args: argparse.Namespace) -> int:
                 str(item["display_name"]),
                 str(item["risk_level"]),
                 short_risk_flags(list(item["risk_flags"])),
-                str(item["install_gate"]["verdict"]),  # type: ignore[index]
+                install_gate_label(str(item["install_gate"]["verdict"]), report_language),  # type: ignore[index]
                 risk_review_summary_for_report(
                     str(item["risk_level"]),
                     list(item["risk_evidence"]),  # type: ignore[arg-type]
@@ -483,7 +554,7 @@ def run_audit(args: argparse.Namespace) -> int:
                 fmt_optional_float(item["confidence_score"]),
                 str(item["risk_level"]),
                 str(item["action"]),
-                action_advice_for_report(str(item["action"]), str(item["action_reason"]), report_language),
+                action_advice_for_item(item, report_language),
             ]
             for item in recommended_actions
         ]
@@ -505,8 +576,8 @@ def run_audit(args: argparse.Namespace) -> int:
                 f"{item['final_score']:.1f}",
                 str(item["kind"]),
                 str(item["action"]),
-                str(item["delete_trigger"]),
-                action_advice_for_report(str(item["action"]), str(item["action_reason"]), report_language),
+                action_reason_for_report(str(item["delete_trigger"]), report_language),
+                action_advice_for_item(item, report_language),
             ]
             for item in delete_candidates
         ]
@@ -539,6 +610,22 @@ def run_audit(args: argparse.Namespace) -> int:
             ]
         )
 
+    if not_audited:
+        report_parts.extend(
+            [
+                "",
+                f"## {report_text(report_language, 'not_audited')}",
+                "",
+                markdown_table(
+                    report_headers(report_language, "not_audited"),
+                    [
+                        [item["path"], not_audited_reason_label(item["reason"], report_language)]
+                        for item in not_audited
+                    ],
+                ),
+            ]
+        )
+
     report = "\n".join(report_parts) + "\n"
 
     if args.markdown_out:
@@ -558,6 +645,7 @@ def run_audit(args: argparse.Namespace) -> int:
             "report_mode": report_mode,
             "recommended_actions": len(recommended_actions),
             "delete_candidates": len(delete_candidates),
+            "not_audited": not_audited,
             "results": ranked,
         }
         if ablation_plan is not None:

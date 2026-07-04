@@ -4,15 +4,15 @@ from .common import *
 from .scoring import *
 
 RISK_REVIEW_GUIDANCE = {
-    "base64-payload": "Decoded payloads can hide behavior; review the decoded content before trusting the skill.",
+    "base64-payload": "Decoded payloads can hide behavior; inspect the decoded content before using the skill.",
     "curl-pipe-shell": "Downloaded code is executed immediately; verify the source and prefer pinned local scripts.",
     "dynamic-exec": "Dynamic execution makes behavior harder to audit; check whether it is required.",
     "external-post": "The skill may send data out; confirm the destination and data type.",
     "install-hook": "Install-time hooks can run before the user invokes the skill; inspect the hook body.",
-    "network-download": "The skill downloads remote content; confirm it is pinned and trusted.",
-    "packaging-exec-surface": "Packaging files can execute local build code; inspect before installing.",
-    "protected-path-access": "The skill references private local paths; review whether that access is necessary.",
-    "private-content-artifact": "The bundle appears to contain credential-like content; remove or rotate it before trusting the skill.",
+    "network-download": "The skill downloads remote content; confirm the source and pin the version.",
+    "packaging-exec-surface": "Packaging files can execute local build code; inspect before relying on the package.",
+    "protected-path-access": "The skill references private local paths; confirm that access is needed.",
+    "private-content-artifact": "The bundle appears to contain credential-like content; remove it or rotate the key before using the skill.",
     "script-exec-call": "The script invokes a child process; inspect the called command and arguments.",
 }
 
@@ -23,44 +23,44 @@ RISK_REVIEW_GUIDANCE_ZH_CN = {
     "external-post": "技能可能向外部发送数据，确认目的地和发送的数据类型。",
     "install-hook": "安装阶段钩子可能在用户调用前执行，先检查钩子内容。",
     "network-download": "技能会下载远程内容，确认来源可信且版本固定。",
-    "packaging-exec-surface": "打包配置可能触发本地构建代码，安装前先检查。",
+    "packaging-exec-surface": "打包配置可能触发本地构建代码，继续使用前先检查。",
     "protected-path-access": "技能引用了受保护的本地路径，确认这种访问是否必要。",
-    "private-content-artifact": "包内疑似包含凭证类内容，信任前应删除或轮换。",
+    "private-content-artifact": "包内疑似包含凭证类内容，使用前应删除或轮换。",
     "script-exec-call": "脚本会调用子进程，检查具体命令和参数。",
 }
 
 ACTION_ADVICE = {
-    "delete": "Remove it after a quick human check; the evidence says it is not earning its place.",
-    "merge-delete": "Merge any useful parts into the stronger overlapping skill, then remove this one after review.",
-    "merge-or-review": "Compare it with the overlapping skill before deciding whether to merge or keep it.",
-    "observe-30d": "Keep it for now and collect better usage evidence before making a removal decision.",
-    "quarantine-review": "Do not trust it yet; inspect the risky files before using or keeping it.",
-    "review-risk": "Review the risky behavior before deciding whether it should stay installed.",
-    "review-system": "Review this system skill carefully because it carries higher-risk signals.",
-    "keep-review-risk": "It looks useful, but keep it only after checking the risk signals.",
-    "keep-review-burden": "It looks useful, but simplify it because it is expensive to load or maintain.",
-    "review-burden": "Review and simplify it before treating it as worth keeping.",
-    "review-vs-community": "Check community evidence and run a benchmark before replacing or removing it.",
-    "review": "Review it with better evidence before making a keep or delete decision.",
+    "delete": "After agent review, remove it if the evidence still holds.",
+    "merge-delete": "After agent review, move any useful parts into the stronger overlapping skill, then remove this one.",
+    "merge-or-review": "Compare it with the overlapping skill, then decide which one should stay.",
+    "observe-30d": "Keep it for now and watch real usage.",
+    "quarantine-review": "Pause use for now; inspect the high-risk files before deciding whether to keep it.",
+    "review-risk": "Check the risky behavior before continuing to use it.",
+    "review-system": "Check this system skill because it carries higher-risk signals.",
+    "keep-review-risk": "It looks useful; keep it after checking the risk signals.",
+    "keep-review-burden": "It looks useful; simplify it to lower load or maintenance cost.",
+    "review-burden": "Simplify it before deciding whether to keep it.",
+    "review-vs-community": "Check community evidence and run a benchmark before changing it.",
+    "review": "There is not enough evidence to decide yet; add usage or ablation results first.",
     "keep-narrow": "Keep it, but narrow the trigger or scope if it overlaps with another skill.",
     "keep": "Keep it; the evidence is strong enough.",
     "keep-system": "Keep it as a system skill.",
 }
 
 ACTION_ADVICE_ZH_CN = {
-    "delete": "人工快速确认后移除；现有证据显示它没有赚回维护成本。",
-    "merge-delete": "先把有用部分合并到更强的重叠技能，再人工确认后移除这个技能。",
-    "merge-or-review": "先和重叠技能对比，再决定合并还是保留。",
-    "observe-30d": "暂时保留，先收集更好的使用证据，不要现在删除。",
-    "quarantine-review": "暂时不要信任；先检查高风险文件再决定是否使用或保留。",
-    "review-risk": "先复核风险行为，再决定是否继续安装。",
-    "review-system": "这是系统技能且有较高风险信号，需要谨慎复核。",
-    "keep-review-risk": "看起来有用，但保留前需要检查风险信号。",
-    "keep-review-burden": "看起来有用，但上下文或维护负担偏高，应该简化。",
-    "review-burden": "先复核并简化，再判断是否值得保留。",
-    "review-vs-community": "先检查社区证据并跑基准，再考虑替换或移除。",
-    "review": "补充更好的证据后再决定保留还是删除。",
-    "keep-narrow": "建议保留，但如果和其他技能重叠，应收窄触发或范围。",
+    "delete": "Agent 复核后建议移除；先按报告里的证据再确认一遍。",
+    "merge-delete": "Agent 复核后建议合并再移除；先把有用部分并到更强的重叠技能。",
+    "merge-or-review": "先和重叠技能对比，再决定留下哪一个。",
+    "observe-30d": "建议暂时保留，继续看真实使用情况。",
+    "quarantine-review": "建议先暂停使用；查清高风险文件后，再决定是否保留。",
+    "review-risk": "建议先查风险行为，再决定是否继续使用。",
+    "review-system": "系统技能带较高风险信号，建议先查清楚。",
+    "keep-review-risk": "看起来有用，建议查清风险信号后再保留。",
+    "keep-review-burden": "建议保留，同时压缩上下文和维护成本。",
+    "review-burden": "建议先简化，再判断是否保留。",
+    "review-vs-community": "建议先看社区证据并跑基准，再决定是否调整。",
+    "review": "证据不足以支撑判断，先补使用或消融结果。",
+    "keep-narrow": "建议保留；和其他技能重叠时，收窄触发或范围。",
     "keep": "建议保留；证据已经足够强。",
     "keep-system": "作为系统技能保留。",
 }
@@ -94,19 +94,19 @@ REPORT_TEXT = {
         "community_files": "Community files",
         "report_mode": "Report mode",
         "recommended_actions": "Recommended actions",
-        "delete_candidates": "Delete candidates",
+        "delete_candidates": "Recommended delete candidates",
         "decision_summary": "Decision Summary",
-        "decision_intro": "Start with the decisions. Use the tables below for human verification and agent follow-up.",
+        "decision_intro": "Start with the recommendations; the evidence tables explain each one.",
         "useful_count": "Useful enough to keep",
-        "observe_count": "Watch for more evidence",
-        "review_count": "Needs human review before trusting",
-        "removal_count": "Merge or remove candidates",
-        "install_gate_count": "New-install gates",
+        "observe_count": "Keep watching for now",
+        "review_count": "Check risk before keeping",
+        "removal_count": "Possible duplicates or low-value skills",
+        "install_gate_count": "Risk needs attention",
         "useful_group": "Useful enough to keep",
-        "observe_group": "Watch for more evidence",
-        "review_group": "Needs human review before trusting",
-        "removal_group": "Merge or remove candidates",
-        "install_gate_group": "New-install gates",
+        "observe_group": "Keep watching for now",
+        "review_group": "Check risk before keeping",
+        "removal_group": "Possible duplicates or low-value skills",
+        "install_gate_group": "Risk needs attention",
         "none": "None.",
         "more": "+{count} more in the evidence tables.",
         "score_word": "score",
@@ -114,12 +114,12 @@ REPORT_TEXT = {
         "calls": "calls",
         "recent_call": "recent call",
         "recent_calls": "recent calls",
-        "no_usage": "no matched usage data",
-        "missing_ablation": "missing ablation",
+        "no_usage": "no matched usage record",
+        "missing_ablation": "no ablation result yet",
         "risk": "risk",
         "quality": "quality",
         "missing_env": "missing env",
-        "install_gate": "install gate",
+        "install_gate": "risk note",
         "score_table": "Score Table",
         "cost_ablation_plan": "Cost-Efficient Ablation Plan",
         "strategy": "Strategy",
@@ -129,11 +129,13 @@ REPORT_TEXT = {
         "expected_model_cost_reduction": "Expected model-cost reduction vs {baseline_policy}-case full protocol",
         "expected_accuracy_impact": "Expected accuracy impact",
         "community_signal_breakdown": "Community Signal Breakdown",
-        "quality_burden": "Quality Burden",
-        "risk_review": "Risk Review",
+        "quality_burden": "Maintenance Cost",
+        "risk_review": "Risk Notes",
         "recommended_actions_heading": "Recommended Actions",
-        "delete_candidates_heading": "Delete Candidates",
-        "missing_evidence": "Missing Evidence",
+        "delete_candidates_heading": "Recommended Delete Candidates",
+        "missing_evidence": "Not Enough Evidence Yet",
+        "not_audited_count": "Directories not audited",
+        "not_audited": "Not Audited",
     },
     "zh-CN": {
         "title": "技能有用性审计",
@@ -143,20 +145,20 @@ REPORT_TEXT = {
         "ablation_files": "消融数据文件",
         "community_files": "社区数据文件",
         "report_mode": "报告模式",
-        "recommended_actions": "需处理建议数",
-        "delete_candidates": "删除候选数",
+        "recommended_actions": "建议处理项数",
+        "delete_candidates": "建议删除候选数",
         "decision_summary": "决策摘要",
-        "decision_intro": "先看结论；后面的表格用于人工复核和 agent 二次分析。",
+        "decision_intro": "先看处理建议；每条建议的理由在后面的表格里。",
         "useful_count": "建议保留",
-        "observe_count": "继续观察并补证据",
-        "review_count": "需要人工复核后再信任",
-        "removal_count": "合并或移除候选",
-        "install_gate_count": "新安装门禁",
+        "observe_count": "建议暂时观察",
+        "review_count": "建议先排查风险",
+        "removal_count": "疑似重复或低价值技能",
+        "install_gate_count": "需注意存在风险",
         "useful_group": "建议保留",
-        "observe_group": "继续观察并补证据",
-        "review_group": "需要人工复核后再信任",
-        "removal_group": "合并或移除候选",
-        "install_gate_group": "新安装门禁",
+        "observe_group": "建议暂时观察",
+        "review_group": "建议先排查风险",
+        "removal_group": "疑似重复或低价值技能",
+        "install_gate_group": "需注意存在风险",
         "none": "无。",
         "more": "其余 {count} 个见后面的证据表。",
         "score_word": "分数",
@@ -164,12 +166,12 @@ REPORT_TEXT = {
         "calls": "次调用",
         "recent_call": "次调用",
         "recent_calls": "次调用",
-        "no_usage": "没有匹配的使用数据",
-        "missing_ablation": "缺少消融证据",
+        "no_usage": "没有匹配的使用记录",
+        "missing_ablation": "还没有消融结果",
         "risk": "风险",
         "quality": "质量信号",
         "missing_env": "缺少环境变量",
-        "install_gate": "安装门禁",
+        "install_gate": "风险提示",
         "score_table": "评分表",
         "cost_ablation_plan": "低成本消融计划",
         "strategy": "策略",
@@ -179,11 +181,13 @@ REPORT_TEXT = {
         "expected_model_cost_reduction": "相对 {baseline_policy} 例完整协议的预计模型成本降低",
         "expected_accuracy_impact": "预计准确性影响",
         "community_signal_breakdown": "社区信号拆解",
-        "quality_burden": "质量负担",
-        "risk_review": "风险复核",
+        "quality_burden": "维护负担",
+        "risk_review": "风险提示",
         "recommended_actions_heading": "处理建议",
-        "delete_candidates_heading": "删除候选",
-        "missing_evidence": "缺失证据",
+        "delete_candidates_heading": "建议删除的候选",
+        "missing_evidence": "证据不足以支撑判断",
+        "not_audited_count": "未审查目录数",
+        "not_audited": "未审查的目录",
     },
 }
 
@@ -239,12 +243,12 @@ REPORT_TABLE_HEADERS = {
         "zh-CN": ["技能", "社区分", "置信度", "组成"],
     },
     "quality": {
-        "en": ["Skill", "Burden", "Uncapped", "Flags", "Evidence"],
-        "zh-CN": ["技能", "负担", "未封顶", "标记", "证据"],
+        "en": ["Skill", "Cost", "Raw cost", "Flags", "Notes"],
+        "zh-CN": ["技能", "成本", "原始成本", "问题", "说明"],
     },
     "risk": {
-        "en": ["Skill", "Risk", "Flags", "Install Gate", "Review"],
-        "zh-CN": ["技能", "风险", "标记", "安装门禁", "复核意见"],
+        "en": ["Skill", "Risk", "Flags", "Risk note", "Note"],
+        "zh-CN": ["技能", "风险", "问题", "风险提示", "说明"],
     },
     "actions": {
         "en": ["Skill", "Local", "Burden", "Final", "Confidence", "Risk", "Action", "Advice"],
@@ -255,14 +259,101 @@ REPORT_TABLE_HEADERS = {
         "zh-CN": ["技能", "本地分", "负担", "最终分", "类型", "建议", "触发原因", "说明"],
     },
     "missing": {
-        "en": ["Skill", "Kind", "Missing"],
-        "zh-CN": ["技能", "类型", "缺失证据"],
+        "en": ["Skill", "Kind", "Needed evidence"],
+        "zh-CN": ["技能", "类型", "需要补充的证据"],
+    },
+    "not_audited": {
+        "en": ["Path", "Reason"],
+        "zh-CN": ["路径", "原因"],
     },
 }
 
 MISSING_EVIDENCE_LABELS = {
     "en": {"usage": "usage", "ablation": "ablation", "community": "community"},
     "zh-CN": {"usage": "使用数据", "ablation": "消融数据", "community": "社区数据"},
+}
+
+INSTALL_GATE_LABELS = {
+    "en": {
+        "block-before-install": "high risk; pause use and fix it",
+        "review-before-install": "risk present; check before continued use",
+        "warn-before-install": "low risk; confirm it is expected",
+        "no-static-risk-gate": "no static-risk block",
+    },
+    "zh-CN": {
+        "block-before-install": "高风险，先暂停使用并处理",
+        "review-before-install": "有风险，查清楚后再继续用",
+        "warn-before-install": "低风险，确认符合预期",
+        "no-static-risk-gate": "未发现静态风险拦截项",
+    },
+}
+
+NOT_AUDITED_REASON_LABELS = {
+    "en": {
+        "no-skill-entry": "No SKILL.md; this audit only scores directories with a skill entry file.",
+        "system-skipped": "System or built-in skill; skipped unless --include-system is used.",
+        "duplicate-skill-install": "Same skill package was already audited once; use --show-duplicate-installs to list every installed copy.",
+    },
+    "zh-CN": {
+        "no-skill-entry": "没有 SKILL.md；当前只审查有技能入口文件的目录。",
+        "system-skipped": "系统或内置技能；默认跳过，需要时可加 --include-system。",
+        "duplicate-skill-install": "同一个技能包已经审查过一次；如需列出每个安装位置，可加 --show-duplicate-installs。",
+    },
+}
+
+ACTION_REASON_LABELS = {
+    "zh-CN": {
+        "system skill with high-risk patterns": "系统技能带高风险信号",
+        "system skill": "系统技能",
+        "high-risk patterns need a closer check": "高风险信号需要先查清楚",
+        "useful locally with medium-risk patterns": "本地看起来有用，但存在中风险信号",
+        "useful locally but expensive to maintain or load": "本地看起来有用，但维护或加载成本偏高",
+        "maintenance cost lowers the final score": "维护成本拉低了最终分",
+        "high final score": "最终分很高",
+        "high overlap suggests narrower scope": "和其他技能重叠较高，适合收窄范围",
+        "good final score": "最终分较好",
+        "medium-risk patterns require review": "中风险信号需要先排查",
+        "evidence confidence is low": "证据置信度偏低",
+        "mid score with high overlap": "分数中等，且和其他技能重叠较高",
+        "community signal is stronger than final score": "社区信号强于本地最终分",
+        "mid final score": "最终分中等",
+        "unused duplicate protected skill": "受保护技能未使用，且疑似重复",
+        "protected skill has strong community signal": "受保护技能有较强社区信号",
+        "protected skill scores low after burden": "受保护技能扣除负担后分数偏低",
+        "community signal suggests benchmark before removal": "社区信号提示先跑基准再决定是否移除",
+        "very low final score": "最终分很低",
+        "low usage plus high overlap": "使用少，且和其他技能重叠较高",
+        "low final score": "最终分偏低",
+    },
+}
+
+QUALITY_REASON_ZH_CN = {
+    "empty-skill-contract": "SKILL.md 没说清楚这个技能具体怎么用",
+    "prompt-bloat": "SKILL.md 偏长，会占用较多共享上下文",
+    "broad-trigger-surface": "description 的触发范围偏宽",
+    "description-bloat": "description 偏长，路由不够清爽",
+    "reference-disclosure-gap": "SKILL.md 没把 reference 的加载路径说清楚",
+    "reference-link-broken": "SKILL.md 指向了不存在的 reference 文件",
+    "reference-bloat": "reference 偏大，加载时容易浪费上下文",
+    "long-reference-without-toc": "长 reference 缺少目录",
+    "reference-content-pollution": "reference 里混入了广告、推荐或无关内容",
+    "asset-bloat": "assets 目录偏重",
+    "vague-resource-names": "资源文件名太泛，不利于按需加载",
+    "private-bundle-artifact": "包里有疑似私有或环境相关文件",
+    "private-content-artifact": "包里有疑似凭证或密钥内容",
+    "executable-asset": "assets 里包含可执行文件或安装器",
+    "script-count-bloat": "脚本数量偏多",
+    "script-maintenance-smell": "脚本可能需要本地修补",
+    "script-syntax-error": "Python 脚本有语法错误",
+    "script-import-error": "Python 脚本依赖的模块在本地或包内缺失",
+    "overtrigger-low-execution": "触发很多，但真正执行很少",
+    "overtrigger-misfire": "使用记录显示误触发偏多",
+    "overtrigger-no-impact": "经常触发，但消融里收益不明显",
+    "reference-overload": "使用记录显示 reference 加载偏重",
+    "script-failure-burden": "使用记录显示脚本失败",
+    "agent-repair-burden": "使用记录显示需要反复修补",
+    "missing-required-env": "必需环境变量没有配置",
+    "near-duplicate-instructions": "说明和另一个已安装技能高度相似",
 }
 
 
@@ -293,13 +384,31 @@ def missing_evidence_label(value: str, language: str) -> str:
     return MISSING_EVIDENCE_LABELS.get(normalized, MISSING_EVIDENCE_LABELS["en"]).get(value, value)
 
 
+def not_audited_reason_label(value: str, language: str) -> str:
+    normalized = normalize_report_language(language)
+    return NOT_AUDITED_REASON_LABELS.get(normalized, NOT_AUDITED_REASON_LABELS["en"]).get(value, value)
+
+
+def action_reason_for_report(value: str, language: str) -> str:
+    normalized = normalize_report_language(language)
+    reason = str(value or "").strip()
+    if not reason:
+        return "-"
+    return ACTION_REASON_LABELS.get(normalized, {}).get(reason, reason)
+
+
+def install_gate_label(value: str, language: str) -> str:
+    normalized = normalize_report_language(language)
+    return INSTALL_GATE_LABELS.get(normalized, INSTALL_GATE_LABELS["en"]).get(value, value)
+
+
 def action_advice(action: str, reason: str) -> str:
     if action in ACTION_ADVICE:
         return ACTION_ADVICE[action]
     normalized_reason = reason.strip().rstrip(".")
     if normalized_reason:
-        return f"Review it before changing anything: {normalized_reason}."
-    return "Review it before changing anything."
+        return f"Check the reason before changing anything: {normalized_reason}."
+    return "Check the reason before changing anything."
 
 
 def action_advice_for_report(action: str, reason: str, language: str = "en") -> str:
@@ -309,8 +418,84 @@ def action_advice_for_report(action: str, reason: str, language: str = "en") -> 
         return ACTION_ADVICE_ZH_CN[action]
     normalized_reason = reason.strip().rstrip(".")
     if normalized_reason:
-        return f"修改前先人工复核：{normalized_reason}。"
-    return "修改前先人工复核。"
+        return f"先看清原因，再改：{normalized_reason}。"
+    return "先看清原因，再改。"
+
+
+def _item_ablation_summary(item: dict[str, object]) -> dict[str, object] | None:
+    score_breakdown = item.get("score_breakdown")
+    if not isinstance(score_breakdown, dict):
+        return None
+    impact = score_breakdown.get("impact")
+    if not isinstance(impact, dict):
+        return None
+    ablation = impact.get("ablation")
+    return ablation if isinstance(ablation, dict) else None
+
+
+def _quality_reason_parts(item: dict[str, object], language: str, limit: int = 2) -> list[str]:
+    normalized_language = normalize_report_language(language)
+    flags = [str(flag) for flag in list(item.get("quality_flags") or [])]
+    if not flags:
+        return []
+    if normalized_language == "zh-CN":
+        labels = [QUALITY_REASON_ZH_CN.get(flag, flag) for flag in flags[:limit]]
+        return ["质量问题：" + "、".join(labels)]
+    return ["quality issues: " + ", ".join(flags[:limit])]
+
+
+def _deletion_evidence_parts(
+    item: dict[str, object],
+    language: str = "en",
+    include_score_fallback: bool = True,
+) -> list[str]:
+    normalized_language = normalize_report_language(language)
+    parts: list[str] = []
+
+    calls = coerce_int(item.get("calls")) or 0
+    if calls == 0:
+        parts.append("没有使用记录" if normalized_language == "zh-CN" else "no recorded use")
+
+    overlap = coerce_float(item.get("overlap_value"))
+    peer = str(item.get("overlap_peer") or "").strip()
+    if overlap is not None and overlap >= 0.65:
+        if normalized_language == "zh-CN":
+            parts.append(f"和 {peer} 高度重叠" if peer else "和其他技能高度重叠")
+        else:
+            parts.append(f"high overlap with {peer}" if peer else "high overlap with another skill")
+
+    ablation = _item_ablation_summary(item)
+    if ablation:
+        cases = coerce_int(ablation.get("cases")) or 0
+        consistency = coerce_float(ablation.get("consistency_rate")) or 0.0
+        better = coerce_float(ablation.get("better_rate")) or 0.0
+        if cases and consistency >= 0.85 and better <= 0.10:
+            parts.append(
+                "消融结果没有看到收益"
+                if normalized_language == "zh-CN"
+                else "ablation shows no clear gain"
+            )
+
+    parts.extend(_quality_reason_parts(item, normalized_language))
+
+    final_score = coerce_float(item.get("final_score"))
+    if include_score_fallback and not parts and final_score is not None and final_score < 4.0:
+        parts.append("最终分偏低" if normalized_language == "zh-CN" else "low final score")
+
+    return list(dict.fromkeys(part for part in parts if part))
+
+
+def action_advice_for_item(item: dict[str, object], language: str = "en") -> str:
+    normalized_language = normalize_report_language(language)
+    action = _item_action(item)
+    if action in REMOVE_ACTIONS or bool(item.get("delete_candidate")):
+        parts = _deletion_evidence_parts(item, normalized_language)
+        if normalized_language == "zh-CN":
+            prefix = "Agent 复核后建议合并后移除" if action == "merge-delete" else "Agent 复核后建议移除"
+            return f"{prefix}：{'；'.join(parts)}。" if parts else action_advice_for_report(action, str(item.get("action_reason") or ""), normalized_language)
+        prefix = "After agent review, merge then remove it" if action == "merge-delete" else "After agent review, remove it"
+        return f"{prefix}: {'; '.join(parts)}." if parts else action_advice_for_report(action, str(item.get("action_reason") or ""), normalized_language)
+    return action_advice_for_report(action, str(item.get("action_reason") or ""), normalized_language)
 
 
 def short_risk_flags(flags: list[str]) -> str:
@@ -337,6 +522,8 @@ def _item_install_gate_verdict(item: dict[str, object]) -> str:
 def _summary_reason(item: dict[str, object], language: str = "en") -> str:
     normalized_language = normalize_report_language(language)
     parts: list[str] = []
+    action = _item_action(item)
+    removal_action = action in REMOVE_ACTIONS or bool(item.get("delete_candidate"))
     final_score = coerce_float(item.get("final_score"))
     if final_score is not None:
         parts.append(f"{report_text(normalized_language, 'score_word')} {final_score:.1f}")
@@ -358,6 +545,9 @@ def _summary_reason(item: dict[str, object], language: str = "en") -> str:
         else:
             parts.append(f"{recent_30d} {report_text(normalized_language, recent_key)}")
 
+    if removal_action:
+        parts.extend(_deletion_evidence_parts(item, normalized_language, include_score_fallback=False))
+
     if item.get("missing_ablation"):
         parts.append(report_text(normalized_language, "missing_ablation"))
 
@@ -372,7 +562,7 @@ def _summary_reason(item: dict[str, object], language: str = "en") -> str:
             parts.append(f"{risk_level} {report_text(normalized_language, 'risk')}" + (f": {flags}" if flags else ""))
 
     quality_flags = [str(flag) for flag in list(item.get("quality_flags") or [])]
-    if quality_flags:
+    if quality_flags and not removal_action:
         parts.append(f"{report_text(normalized_language, 'quality')}: {short_risk_flags(quality_flags)}")
 
     missing_env = [str(name) for name in list(item.get("missing_required_env") or [])]
@@ -383,9 +573,8 @@ def _summary_reason(item: dict[str, object], language: str = "en") -> str:
 
     install_gate = _item_install_gate_verdict(item)
     if install_gate in SUMMARY_INSTALL_GATE_VERDICTS:
-        parts.append(f"{report_text(normalized_language, 'install_gate')}: {install_gate}")
+        parts.append(f"{report_text(normalized_language, 'install_gate')}: {install_gate_label(install_gate, normalized_language)}")
 
-    action = _item_action(item)
     if not parts:
         parts.append(action_advice_for_report(action, str(item.get("action_reason") or ""), normalized_language))
     return "; ".join(dict.fromkeys(part for part in parts if part))
@@ -453,12 +642,12 @@ def risk_review_summary(level: str, evidence: list[dict[str, object]]) -> str:
     if not evidence:
         return ""
     labels = [str(item.get("label", "")) for item in evidence if item.get("label")]
-    guidance = [RISK_REVIEW_GUIDANCE.get(label, "Review this signal before trusting the skill.") for label in labels[:3]]
+    guidance = [RISK_REVIEW_GUIDANCE.get(label, "Check this signal before using or keeping the skill.") for label in labels[:3]]
     prefix = {
-        "high": "High risk: review before use.",
-        "medium": "Medium risk: inspect before trusting.",
+        "high": "High risk: fix the flagged issue before using or keeping it.",
+        "medium": "Medium risk: check the flagged behavior before using or keeping it.",
         "low": "Low risk: check if expected.",
-    }.get(level, "Review recommended.")
+    }.get(level, "Check the flagged behavior.")
     return f"{prefix} " + " ".join(dict.fromkeys(guidance))
 
 
@@ -469,14 +658,14 @@ def risk_review_summary_for_report(level: str, evidence: list[dict[str, object]]
         return ""
     labels = [str(item.get("label", "")) for item in evidence if item.get("label")]
     guidance = [
-        RISK_REVIEW_GUIDANCE_ZH_CN.get(label, "信任这个技能前先复核该风险信号。")
+        RISK_REVIEW_GUIDANCE_ZH_CN.get(label, "使用或保留前先看这个风险信号。")
         for label in labels[:3]
     ]
     prefix = {
-        "high": "高风险：使用前先复核。",
-        "medium": "中风险：信任前先检查。",
-        "low": "低风险：确认是否符合预期。",
-    }.get(level, "建议复核。")
+        "high": "高风险：先处理风险，再考虑使用或保留。",
+        "medium": "中风险：先查清楚风险，再决定是否使用或保留。",
+        "low": "低风险：确认这是预期行为。",
+    }.get(level, "建议先查清楚。")
     return f"{prefix} " + " ".join(dict.fromkeys(guidance))
 
 
@@ -485,26 +674,26 @@ def install_gate_summary(level: str, evidence: list[dict[str, object]]) -> dict[
     if level == "high":
         return {
             "verdict": "block-before-install",
-            "reason": "High-risk static signals should block a new install until human review clears them.",
+            "reason": "High-risk static signals should pause use until the flagged issue is fixed.",
         }
     if level == "medium":
         return {
             "verdict": "review-before-install",
-            "reason": "Medium-risk static signals need human review before a new install is trusted.",
+            "reason": "Medium-risk static signals need a check before continued use.",
         }
     if level == "low":
         return {
             "verdict": "warn-before-install",
-            "reason": "Low-risk static signals should be checked before a new install is trusted.",
+            "reason": "Low-risk static signals should be checked before continued use.",
         }
     if flags:
         return {
             "verdict": "review-before-install",
-            "reason": "Static signals were present but unclassified; review before a new install is trusted.",
+            "reason": "Static signals were present but unclassified; check them before continued use.",
         }
     return {
         "verdict": "no-static-risk-gate",
-        "reason": "No static risk gate was triggered; still review the source before installing.",
+        "reason": "No static risk gate was triggered; still inspect the source before relying on it.",
     }
 
 
@@ -593,17 +782,22 @@ def fmt_breakdown_components(breakdown: dict[str, float]) -> str:
     return ", ".join(f"{key}={breakdown[key]:.3f}" for key in ordered_keys)
 
 
-def summarize_quality_evidence(evidence: list[dict[str, object]], limit: int = 3) -> str:
+def summarize_quality_evidence(evidence: list[dict[str, object]], limit: int = 3, language: str = "en") -> str:
     if not evidence:
         return "-"
+    normalized_language = normalize_report_language(language)
     parts = []
     for item in evidence[:limit]:
         label = str(item.get("label", "quality"))
-        reason = str(item.get("reason", "")).strip()
+        if normalized_language == "zh-CN":
+            reason = QUALITY_REASON_ZH_CN.get(label, str(item.get("reason", "")).strip())
+        else:
+            reason = str(item.get("reason", "")).strip()
         penalty = fmt_optional_float(item.get("penalty"))
         parts.append(f"{label}({penalty}): {reason}" if reason else f"{label}({penalty})")
     if len(evidence) > limit:
-        parts.append(f"+{len(evidence) - limit} more")
+        suffix = f"+{len(evidence) - limit} 项" if normalized_language == "zh-CN" else f"+{len(evidence) - limit} more"
+        parts.append(suffix)
     return "; ".join(parts)
 
 

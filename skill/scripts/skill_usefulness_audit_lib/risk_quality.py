@@ -529,7 +529,7 @@ def scan_static_quality(
             quality_issue(
                 "empty-skill-contract",
                 0.80,
-                "skill has no meaningful runtime contract beyond minimal or missing metadata",
+                "SKILL.md does not explain a usable runtime contract",
                 metrics={"description_terms": len(description_terms), "body_terms": len(body_terms)},
             )
         )
@@ -539,7 +539,7 @@ def scan_static_quality(
             quality_issue(
                 "prompt-bloat",
                 0.40,
-                "SKILL.md body is large enough to pressure the shared context budget",
+                "SKILL.md is large enough to waste shared context",
                 metrics={"skill_context_units": skill_units},
             )
         )
@@ -559,7 +559,7 @@ def scan_static_quality(
             quality_issue(
                 "broad-trigger-surface",
                 0.25,
-                "frontmatter description uses broad trigger language",
+                "frontmatter description uses broad trigger wording",
                 metrics={"description_context_units": description_units, "matches": broad_matches[:5]},
             )
         )
@@ -569,7 +569,7 @@ def scan_static_quality(
             quality_issue(
                 "description-bloat",
                 0.25,
-                "frontmatter description is too long for a routing trigger",
+                "frontmatter description is too long for clean routing",
                 metrics={"description_context_units": description_units},
             )
         )
@@ -578,7 +578,7 @@ def scan_static_quality(
             quality_issue(
                 "description-bloat",
                 0.10,
-                "frontmatter description is longer than a concise routing trigger",
+                "frontmatter description is longer than a clean routing trigger",
                 metrics={"description_context_units": description_units},
             )
         )
@@ -593,7 +593,7 @@ def scan_static_quality(
                 quality_issue(
                     "reference-disclosure-gap",
                     0.30 if reference_count >= 3 else 0.10,
-                    "reference files are not directly discoverable from SKILL.md",
+                    "SKILL.md does not clearly route to its reference files",
                     metrics={"references_count": reference_count, "linked_reference_count": linked_reference_count},
                 )
             )
@@ -602,7 +602,7 @@ def scan_static_quality(
                 quality_issue(
                     "reference-disclosure-gap",
                     0.20,
-                    "few reference files are directly linked from SKILL.md",
+                    "SKILL.md links only a small part of its reference files",
                     metrics={
                         "references_count": reference_count,
                         "linked_reference_count": linked_reference_count,
@@ -617,7 +617,7 @@ def scan_static_quality(
             quality_issue(
                 "reference-link-broken",
                 0.25,
-                "SKILL.md points to reference files that do not exist",
+                "SKILL.md points to missing reference files",
                 files=broken_links[:8],
                 metrics={"matches": len(broken_links)},
             )
@@ -628,7 +628,7 @@ def scan_static_quality(
             quality_issue(
                 "reference-bloat",
                 0.50,
-                "references are large enough to encourage over-loading context",
+                "references are large enough to waste context when loaded",
                 metrics={"references_count": reference_count, "reference_context_units": reference_units},
             )
         )
@@ -637,7 +637,7 @@ def scan_static_quality(
             quality_issue(
                 "reference-bloat",
                 0.25,
-                "references need review for progressive disclosure",
+                "references need clearer progressive disclosure",
                 metrics={"references_count": reference_count, "reference_context_units": reference_units},
             )
         )
@@ -656,7 +656,7 @@ def scan_static_quality(
             quality_issue(
                 "long-reference-without-toc",
                 0.20 if len(long_reference_without_toc) >= 3 else 0.10,
-                "long reference files are missing a visible table of contents",
+                "long reference files need a visible table of contents",
                 files=long_reference_without_toc[:8],
                 metrics={"matches": len(long_reference_without_toc)},
             )
@@ -668,7 +668,7 @@ def scan_static_quality(
             quality_issue(
                 "reference-content-pollution",
                 0.35,
-                "reference content includes advertising, upsell, unrelated text, or other-tool/skill promotion",
+                "reference content includes ads, upsells, unrelated text, or tool/skill promotion",
                 files=polluted_reference_paths[:8],
                 metrics={
                     "matches": len(polluted_reference_paths),
@@ -682,7 +682,7 @@ def scan_static_quality(
             quality_issue(
                 "asset-bloat",
                 0.50,
-                "assets directory is large enough to look like a bundle dump",
+                "assets directory looks like a raw bundle dump",
                 metrics={"assets_count": asset_count, "asset_bytes": asset_bytes},
             )
         )
@@ -702,7 +702,7 @@ def scan_static_quality(
             quality_issue(
                 "vague-resource-names",
                 0.20,
-                "resource filenames are too generic for reliable selective loading",
+                "resource filenames are too generic for selective loading",
                 files=vague_files[:8],
                 metrics={"matches": len(vague_files)},
             )
@@ -718,7 +718,7 @@ def scan_static_quality(
             quality_issue(
                 "private-bundle-artifact",
                 0.60,
-                "bundle contains files that look private or environment-specific",
+                "bundle contains private-looking or environment-specific files",
                 files=private_paths[:8],
                 metrics={"matches": len(private_paths)},
             )
@@ -733,7 +733,7 @@ def scan_static_quality(
             quality_issue(
                 "private-content-artifact",
                 0.60,
-                "bundle contains content that looks like private credentials or keys",
+                "bundle contains credential-like content",
                 files=private_content_paths[:8],
                 metrics={
                     "matches": len(private_content_paths),
@@ -752,7 +752,7 @@ def scan_static_quality(
             quality_issue(
                 "executable-asset",
                 0.30,
-                "assets contain executable binaries or installers",
+                "assets include executables or installers",
                 files=executable_assets[:8],
                 metrics={"matches": len(executable_assets)},
             )
@@ -770,7 +770,7 @@ def scan_static_quality(
             quality_issue(
                 "script-count-bloat",
                 0.20 if len(script_files) >= 40 else 0.10,
-                "large script count should be reviewed for over-bundling",
+                "script count looks higher than this skill needs",
                 metrics={"scripts_count": len(script_files)},
             )
         )
@@ -780,7 +780,7 @@ def scan_static_quality(
             quality_issue(
                 "script-maintenance-smell",
                 penalty,
-                "scripts look likely to require agent repair or local adjustment",
+                "scripts look likely to need local fixes",
                 files=script_smell_files[:8],
                 metrics={"scripts_count": len(script_files), "matches": len(script_smell_files)},
             )
@@ -792,7 +792,7 @@ def scan_static_quality(
             quality_issue(
                 "script-syntax-error",
                 0.50,
-                "Python scripts contain syntax errors",
+                "Python scripts have syntax errors",
                 files=syntax_error_files[:8],
                 metrics={"matches": len(syntax_error_files)},
             )
@@ -803,7 +803,7 @@ def scan_static_quality(
             quality_issue(
                 "script-import-error",
                 0.50,
-                "Python scripts import modules that are missing from the local environment or bundle",
+                "Python scripts import modules missing from the local environment or bundle",
                 files=import_error_files[:8],
                 metrics={"matches": len(import_error_files)},
             )

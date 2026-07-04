@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.11
+
+- Make Markdown reports use installed-skill wording for risk notes instead of install-time language
+- Add concrete human-readable reasons for delete and merge-delete candidates, including usage, overlap, ablation, and quality-burden evidence
+- Report directories that were not audited and explain why, including missing `SKILL.md`, skipped system skills, and duplicate installed copies of the same skill package
+- Localize zh-CN delete trigger reasons while keeping JSON action and scoring fields stable
+
 ## 0.3.10
 
 - Detect credential-like content in root `.env` files and bundled `*.env` configuration files, including `assets/deploy.env`, and promote private-content evidence to high-risk review

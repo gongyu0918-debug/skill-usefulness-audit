@@ -154,7 +154,7 @@ def runtime_quality_evidence(
                 quality_issue(
                     "overtrigger-low-execution",
                     0.45,
-                    "many activations have little evidence of actual execution",
+                    "many activations did not lead to real execution",
                     metrics={"calls": calls, "executions": executions, "execution_rate": round(execution_rate, 2)},
                 )
             )
@@ -166,7 +166,7 @@ def runtime_quality_evidence(
                 quality_issue(
                     "overtrigger-misfire",
                     0.35,
-                    "usage evidence reports frequent accidental activations",
+                    "usage evidence shows frequent accidental activations",
                     metrics={"calls": calls, "false_triggers": false_triggers, "false_rate": round(false_rate, 2)},
                 )
             )
@@ -179,7 +179,7 @@ def runtime_quality_evidence(
                 quality_issue(
                     "overtrigger-no-impact",
                     0.40,
-                    "frequent activation has high ablation consistency and little measured gain",
+                    "frequent activation shows little measured gain in ablation",
                     metrics={"calls": calls, "consistency_rate": round(consistency, 2), "better_rate": round(better, 2)},
                 )
             )
@@ -191,7 +191,7 @@ def runtime_quality_evidence(
                 quality_issue(
                     "reference-overload",
                     0.30,
-                    "usage evidence reports heavy reference loading",
+                    "usage evidence shows heavy reference loading",
                     metrics={
                         "calls": calls,
                         "reference_loads": reference_loads,
@@ -216,7 +216,7 @@ def runtime_quality_evidence(
                 quality_issue(
                     "script-failure-burden",
                     0.45,
-                    "usage evidence reports script failures",
+                    "usage evidence shows script failures",
                     metrics={
                         "script_failures": script_failures,
                         "executions": executions,
@@ -230,7 +230,7 @@ def runtime_quality_evidence(
                 quality_issue(
                     "script-failure-burden",
                     0.20,
-                    "usage evidence reports occasional script failure",
+                    "usage evidence shows occasional script failure",
                     metrics={
                         "script_failures": script_failures,
                         "executions": executions,
@@ -244,7 +244,7 @@ def runtime_quality_evidence(
             quality_issue(
                 "agent-repair-burden",
                 0.30,
-                "usage evidence reports repeated agent repair turns",
+                "usage evidence shows repeated repair turns",
                 metrics={"repair_turns": repair_turns},
             )
         )
@@ -260,7 +260,7 @@ def readiness_quality_evidence(skill: dict[str, object]) -> list[dict[str, objec
         quality_issue(
             "missing-required-env",
             0.90,
-            "declared required environment variables are not configured",
+            "required environment variables are not configured",
             metrics={"missing_env": missing_env, "missing_env_count": len(missing_env)},
         )
     ]
@@ -294,7 +294,7 @@ def catalog_quality_evidence(overlap_peer: str | None, overlap_value: float) -> 
         quality_issue(
             "near-duplicate-instructions",
             0.10,
-            "instruction fingerprint closely matches another installed skill",
+            "instructions closely match another installed skill",
             metrics={"peer": overlap_peer, "overlap": round(overlap_value, 2)},
         )
     ]
@@ -379,13 +379,13 @@ def recommend_action(
         return "keep-system", "system skill", False
 
     if risk_level == "high":
-        return "quarantine-review", "high-risk patterns require manual review", False
+        return "quarantine-review", "high-risk patterns need a closer check", False
     if risk_level == "medium" and total >= 6.0:
         return "keep-review-risk", "useful locally with medium-risk patterns", False
     if quality_penalty_value >= 1.2 and total >= 6.0:
         return "keep-review-burden", "useful locally but expensive to maintain or load", False
     if quality_penalty_value >= 1.2 and total >= 4.5:
-        return "review-burden", "quality burden lowers the final score", False
+        return "review-burden", "maintenance cost lowers the final score", False
 
     if total >= 8.0:
         return "keep", "high final score", False
