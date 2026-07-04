@@ -2416,6 +2416,8 @@ class SkillUsefulnessAuditTests(unittest.TestCase):
         self.assertIn("普通仓库代码审查", skillhub_skill)
         self.assertIn("license: MIT", skillhub_skill)
         self.assertTrue((skillhub_output / "scripts" / "skill_usefulness_audit.py").exists())
+        self.assertFalse((skillhub_output / "LICENSE").exists())
+        self.assertTrue((isolated_repo / "skill" / "LICENSE").exists())
         SKILLHUB_SYNC_MODULE.assert_description_alignment(
             "Audit or inventory installed agent-skill packages for cleanup using usage, overlap, burden, risk, and optional ablation/community evidence. "
             "Trigger only on explicit requests to review installed agent skills, analyze installed skill usage, or run a structure-only skill inventory; "

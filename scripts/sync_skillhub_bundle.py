@@ -15,6 +15,7 @@ import sync_bundle
 REPO_ROOT = Path(__file__).resolve().parents[1]
 SOURCE_BUNDLE_DIR = REPO_ROOT / "skill"
 DEFAULT_OUTPUT_DIR = REPO_ROOT / "dist" / "skillhub" / "skill-usefulness-audit"
+SKILLHUB_IGNORED_FILES = ("__pycache__", "*.pyc", "LICENSE")
 
 SKILLHUB_DISPLAY_NAME = "Skill Usefulness Audit"
 SKILLHUB_SUMMARY_ZH = "审计已安装的 Agent Skills，结合使用记录、重叠度、维护负担、风险信号和可选消融证据，给出保留、收窄、合并或人工复核建议。"
@@ -119,7 +120,7 @@ def build_skillhub_bundle(source_dir: Path, output_dir: Path) -> None:
 
     if output_dir.exists():
         shutil.rmtree(output_dir)
-    shutil.copytree(source_dir, output_dir, ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
+    shutil.copytree(source_dir, output_dir, ignore=shutil.ignore_patterns(*SKILLHUB_IGNORED_FILES))
     sync_bundle.normalize_text_tree(output_dir)
     sync_bundle.write_text(output_dir / "SKILL.md", skillhub_skill)
 
