@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.10
+
+- Detect credential-like content in root `.env` files and bundled `*.env` configuration files, including `assets/deploy.env`, and promote private-content evidence to high-risk review
+- Scan fenced code blocks in `SKILL.md` for existing static risk signatures while leaving ordinary prose unscanned
+- Align `scoring-rubric.md` with implemented quality labels, health caps, `insufficient-evidence`, static quality caps, and private-content risk promotion
+- Add a SkillHub-only Chinese listing bundle generator so SkillHub can publish Chinese description/details without changing the ClawHub/OpenClaw bundle
+
 ## 0.3.9
 
 - Update `AGENTS.md` with the 0.3.x review baseline and recently fixed issues for future GitHub-side maintainers

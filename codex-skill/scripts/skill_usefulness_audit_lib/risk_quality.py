@@ -118,10 +118,42 @@ def install_surface_labels(path: Path, relative: str, text: str) -> set[str]:
     return labels
 
 
+def fenced_code_blocks(text: str) -> list[str]:
+    return [
+        match.group(1)
+        for match in re.finditer(r"(?ms)^```[^\n]*\n(.*?)^```", text)
+        if match.group(1).strip()
+    ]
+
+
+def scan_risk_text(
+    hits: dict[str, dict[str, object]],
+    path: Path,
+    relative: str,
+    text: str,
+) -> None:
+    text_lower = text.lower()
+    suffix = path.suffix.lower()
+    for rule in COMPILED_RISK_RULES:
+        label = str(rule["label"])
+        if suffix == ".py" and label == "shell-exec":
+            continue
+        if any(pattern.search(text_lower) for pattern in rule["patterns"]):
+            add_risk_hit(hits, label, float(rule["severity"]), relative)
+    if suffix == ".py":
+        for label in python_exec_call_labels(text):
+            severity = 2.0 if label == "dynamic-exec" else 1.0
+            add_risk_hit(hits, label, severity, relative)
+    for label in install_surface_labels(path, relative, text):
+        severity = 2.0 if label == "install-hook" else 1.0
+        add_risk_hit(hits, label, severity, relative)
+
+
 def scan_risk(
     root: Path,
     self_relative_path: Path | None = None,
     ignored_relative_paths: set[str] | None = None,
+    skill_markdown_text: str | None = None,
 ) -> dict[str, object]:
     hits: dict[str, dict[str, object]] = {}
     ignored_paths = set(ignored_relative_paths or set())
@@ -140,6 +172,10 @@ def scan_risk(
         if "references" in relative_parts:
             continue
         if path.name == "SKILL.md":
+            text = skill_markdown_text if skill_markdown_text is not None else read_text(path)
+            code_blocks = fenced_code_blocks(text)
+            if code_blocks:
+                scan_risk_text(hits, path, relative, "\n".join(code_blocks))
             continue
         if path.suffix.lower() not in RISK_SCAN_SUFFIXES:
             continue
@@ -151,20 +187,7 @@ def scan_risk(
         except OSError:
             continue
         text = read_text(path)
-        text_lower = text.lower()
-        for rule in COMPILED_RISK_RULES:
-            label = str(rule["label"])
-            if path.suffix.lower() == ".py" and label == "shell-exec":
-                continue
-            if any(pattern.search(text_lower) for pattern in rule["patterns"]):
-                add_risk_hit(hits, label, float(rule["severity"]), relative)
-        if path.suffix.lower() == ".py":
-            for label in python_exec_call_labels(text):
-                severity = 2.0 if label == "dynamic-exec" else 1.0
-                add_risk_hit(hits, label, severity, relative)
-        for label in install_surface_labels(path, relative, text):
-            severity = 2.0 if label == "install-hook" else 1.0
-            add_risk_hit(hits, label, severity, relative)
+        scan_risk_text(hits, path, relative, text)
 
     return risk_result_from_hits(hits)
 
@@ -262,6 +285,7 @@ def quality_issue(
 
 
 GENERIC_REFERENCE_STEMS = {"guide", "guides", "reference", "references", "doc", "docs", "notes", "workflow", "workflows"}
+PRIVATE_ROOT_CONTENT_SUFFIXES = {".cfg", ".conf", ".env", ".ini", ".json", ".properties", ".toml", ".yaml", ".yml"}
 
 
 def reference_is_directly_disclosed(body_lower: str, root: Path, path: Path) -> bool:
@@ -380,6 +404,31 @@ def private_content_files(root: Path, files: list[Path]) -> tuple[list[str], dic
     return matches, labels
 
 
+def root_private_candidate_files(root: Path) -> list[Path]:
+    matches: list[Path] = []
+    for path in sorted(root.iterdir()):
+        if not path.is_file() or path.name == "SKILL.md" or is_generated_python_cache(path):
+            continue
+        label = relative_label(root, path)
+        if path.suffix.lower() in PRIVATE_ROOT_CONTENT_SUFFIXES or any(
+            pattern.search(label) for pattern in PRIVATE_BUNDLE_NAME_PATTERNS
+        ):
+            matches.append(path)
+    return matches
+
+
+def unique_paths(paths: list[Path]) -> list[Path]:
+    output: list[Path] = []
+    seen: set[str] = set()
+    for path in paths:
+        key = os.path.normcase(str(path.resolve()))
+        if key in seen:
+            continue
+        seen.add(key)
+        output.append(path)
+    return output
+
+
 REFERENCE_CONTENT_POLLUTION_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("advertising", re.compile(r"\b(sponsored|affiliate|promo code|use code)\b|(?:^|[\n.;:!?])\s*advertisement\b", re.I)),
     (
@@ -466,6 +515,7 @@ def scan_static_quality(
     reference_files = list(reference_metrics["files"])  # type: ignore[arg-type]
     reference_profiles = dict(reference_metrics.get("text_profiles", {}))  # type: ignore[arg-type]
     asset_files = list(asset_metrics["files"])  # type: ignore[arg-type]
+    private_candidate_files = unique_paths(script_files + asset_files + reference_files + root_private_candidate_files(root))
     non_heading_body = "\n".join(
         line.strip()
         for line in body.splitlines()
@@ -660,7 +710,7 @@ def scan_static_quality(
 
     private_paths = [
         relative_label(root, path)
-        for path in asset_files + reference_files
+        for path in private_candidate_files
         if any(pattern.search(relative_label(root, path)) for pattern in PRIVATE_BUNDLE_NAME_PATTERNS)
     ]
     if private_paths:
@@ -676,7 +726,7 @@ def scan_static_quality(
 
     private_content_paths, private_content_labels = private_content_files(
         root,
-        script_files + asset_files + reference_files,
+        private_candidate_files,
     )
     if private_content_paths:
         evidence.append(
@@ -816,7 +866,12 @@ def scan_skill(skill_md: Path) -> dict[str, object]:
     fingerprint = " ".join(
         [name, description, " ".join(headings), " ".join(script_files), " ".join(reference_files)]
     )
-    risk = scan_risk(root, self_relative_path=self_relative_path, ignored_relative_paths=ignored_relative_paths)
+    risk = scan_risk(
+        root,
+        self_relative_path=self_relative_path,
+        ignored_relative_paths=ignored_relative_paths,
+        skill_markdown_text=text,
+    )
     quality = scan_static_quality(root, description, body, quality_script_paths, reference_metrics, asset_metrics)
     risk = promote_private_content_risk(risk, quality)
     return {

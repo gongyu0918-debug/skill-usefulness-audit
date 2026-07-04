@@ -377,10 +377,13 @@ VERDICT_ALIASES = {
 
 TEXT_FILE_SUFFIXES = {
     "",
+    ".conf",
+    ".env",
     ".json",
     ".jsonl",
     ".md",
     ".py",
+    ".properties",
     ".sh",
     ".ps1",
     ".ts",
@@ -398,12 +401,15 @@ TEXT_FILE_SUFFIXES = {
 RISK_SCAN_SUFFIXES = {
     "",
     ".cfg",
+    ".conf",
+    ".env",
     ".ini",
     ".json",
     ".js",
     ".jsx",
     ".ps1",
     ".py",
+    ".properties",
     ".sh",
     ".toml",
     ".ts",
@@ -511,6 +517,7 @@ PRIVATE_BUNDLE_NAME_PATTERNS = tuple(
     re.compile(pattern, re.IGNORECASE)
     for pattern in (
         r"(^|[\\/])\.env(?:\.|$)",
+        r"(^|[\\/])[^\\/]+\.env(?:\.|$)",
         r"(^|[\\/])id_rsa(?:\.|$)",
         r"(^|[\\/])\.aws(?:[\\/]|$)",
         r"(^|[\\/])\.ssh(?:[\\/]|$)",

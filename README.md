@@ -175,10 +175,13 @@ python codex-skill/scripts/skill_usefulness_audit.py audit \
 - `skill/`: ClawHub publish bundle kept in sync with the runtime source.
 - `tests/`: regression and compatibility tests.
 - `scripts/sync_bundle.py`: syncs `codex-skill/` into `skill/`.
+- `scripts/sync_skillhub_bundle.py`: builds a SkillHub-only Chinese listing bundle under `dist/skillhub/`.
 
 ## Publish
 
 ```bash
 python scripts/sync_bundle.py
-clawhub publish ./skill --slug skill-usefulness-audit --name "skill-usefulness-audit" --version 0.3.9 --tags latest,audit,skills,openclaw --changelog "Update review baseline notes and align source-bundle self-audit behavior"
+clawhub publish ./skill --slug skill-usefulness-audit --name "skill-usefulness-audit" --version 0.3.10 --tags latest,audit,skills,openclaw --changelog "Detect env credential bundles and scan SKILL.md fenced code risks"
+python scripts/sync_skillhub_bundle.py
+python ~/.skillhub/skills_store_cli.py publish ./dist/skillhub/skill-usefulness-audit --version 0.3.10 --changelog "检测 env 凭据残留并扫描 SKILL.md 代码块风险"
 ```

@@ -20,6 +20,7 @@ Score each skill with one local 10-point score, one final score, and side signal
 - `local_score = usage_score + uniqueness_score + impact_score`
 - `quality_penalty`: `0.0-2.5`
 - `quality_penalty_uncapped`: raw quality burden before the cap
+- `static_quality_penalty`: `0.0-1.4`
 - `final_score = clamp(local_score - quality_penalty, 0.0, 10.0)`
 - `usage_score`: `0.0-3.0`
 - `uniqueness_score`: `0.0-3.0`
@@ -173,33 +174,55 @@ It is a deduction from `local_score`, not a risk flag.
 
 Use direct usage logs when available:
 
-- add `0.45` when `calls >= 8` and `executions / calls < 0.25`
-- add `0.35` when `false_triggers >= 3` or `false_triggers / calls >= 0.25`
-- add `0.40` when `calls >= 5`, `consistency_rate >= 0.85`, and `better_rate <= 0.10`
-- add `0.30` when `reference_loads >= 10` and `reference_loads / calls >= 3.0`
-- add `0.45` when script failures are frequent
-- add `0.20` when script failures are occasional
-- add `0.30` when `repair_turns >= 3`
+- `overtrigger-low-execution`: `0.45` when `calls >= 8` and `executions / calls < 0.25`
+- `overtrigger-misfire`: `0.35` when `false_triggers >= 3` or `false_triggers / calls >= 0.25`
+- `overtrigger-no-impact`: `0.40` when `calls >= 5`, `consistency_rate >= 0.85`, and `better_rate <= 0.10`
+- `reference-overload`: `0.30` when `reference_loads >= 10` and `reference_loads / calls >= 3.0`
+- `script-failure-burden`: `0.45` when script failures are frequent
+- `script-failure-burden`: `0.20` when script failures are occasional
+- `agent-repair-burden`: `0.30` when `repair_turns >= 3`
+
+### Readiness burden
+
+- `missing-required-env`: `0.90` when declared required environment variables are not configured in the current audit process
+
+### Catalog burden
+
+- `near-duplicate-instructions`: `0.10` when the instruction fingerprint closely matches another installed skill
 
 ### Static bundle burden
 
 Scan installed skill files:
 
-- add `0.20-0.40` for large `SKILL.md` bodies
-- add `0.10-0.25` for frontmatter descriptions that are too long for concise routing
-- add `0.25` for broad trigger language in the frontmatter description
-- add `0.20-0.30` when reference files are not directly disclosed from `SKILL.md`
-- add `0.25-0.50` for large reference sets or heavy reference text
-- add `0.10-0.20` when long reference files have no visible table of contents
-- add `0.20` when resource filenames are too generic for selective loading
-- add `0.25-0.50` for large assets directories
-- add `0.60` for bundled files that look private or environment-specific
-- add `0.30` for executable assets
-- add `0.10-0.20` when script count suggests over-bundling
-- add `0.25-0.40` for scripts with placeholders, local absolute paths, or maintenance smells
-- add `0.50` for Python script syntax errors
+- `empty-skill-contract`: `0.80` when the skill has no meaningful runtime contract beyond minimal or missing metadata
+- `prompt-bloat`: `0.40` when `SKILL.md` body is at least `5000` context units
+- `prompt-bloat`: `0.20` when `SKILL.md` body is at least `2500` context units
+- `broad-trigger-surface`: `0.25` when the frontmatter description uses broad trigger language
+- `description-bloat`: `0.25` when the frontmatter description is at least `120` context units
+- `description-bloat`: `0.10` when the frontmatter description is at least `60` context units
+- `reference-disclosure-gap`: `0.30` when at least 3 reference files exist and none are directly discoverable from `SKILL.md`
+- `reference-disclosure-gap`: `0.10` when 1-2 reference files exist and none are directly discoverable from `SKILL.md`
+- `reference-disclosure-gap`: `0.20` when at least 8 reference files exist and fewer than 30% are directly linked from `SKILL.md`
+- `reference-link-broken`: `0.25` when `SKILL.md` points to missing reference files
+- `reference-bloat`: `0.50` when references are at least 50 files or 50000 context units
+- `reference-bloat`: `0.25` when references are at least 20 files or 15000 context units
+- `long-reference-without-toc`: `0.20` when at least 3 long reference files lack a visible table of contents
+- `long-reference-without-toc`: `0.10` when 1-2 long reference files lack a visible table of contents
+- `reference-content-pollution`: `0.35` when references include advertising, upsells, unrelated text, or other-tool/skill promotion
+- `asset-bloat`: `0.50` when assets are at least 200 files or 100 MB
+- `asset-bloat`: `0.25` when assets are at least 50 files or 25 MB
+- `vague-resource-names`: `0.20` when at least 5 scripts, references, or assets use generic filenames
+- `private-bundle-artifact`: `0.60` when bundled filenames look private or environment-specific
+- `private-content-artifact`: `0.60` when bundled content looks like credentials or keys
+- `executable-asset`: `0.30` when assets contain executable binaries or installers
+- `script-count-bloat`: `0.20` when the bundle has at least 40 scripts
+- `script-count-bloat`: `0.10` when the bundle has at least 20 scripts
+- `script-maintenance-smell`: `0.40` when at least 8 scripts contain placeholders, local absolute paths, or maintenance smells
+- `script-maintenance-smell`: `0.25` when 1-7 scripts contain placeholders, local absolute paths, or maintenance smells
+- `script-syntax-error`: `0.50` when Python scripts contain syntax errors
+- `script-import-error`: `0.50` when Python scripts import modules missing from the local environment or bundle
 
-Clamp the combined penalty to `0.0-2.5`.
+Clamp `static_quality_penalty` to `0.0-1.4`, then clamp the combined `quality_penalty` to `0.0-2.5`.
 Emit `quality_flags`, `quality_evidence`, `resource_metrics`, `quality_penalty_uncapped`, and `score_breakdown.quality`.
 
 ## 6. Community Prior Score (`0.0-1.0`)
@@ -243,10 +266,22 @@ Static risk levels:
 - `medium`: `2.0-3.9`
 - `high`: `4.0+`
 
+If static quality finds `private-content-artifact`, that evidence is promoted to `high` risk so credential-like bundled content receives `quarantine-review`.
+
+## Health Cap
+
+Some quality findings cap the final score even when usage or protected-capability signals are strong:
+
+- `script-syntax-error`: final score cap `4.0`
+- `empty-skill-contract`: final score cap `5.5`
+- `script-import-error`: final score cap `5.5`
+- `script-failure-burden`: final score cap `4.0` when the penalty is at least `0.45`
+
 ## Verdict Bands
 
 Use `final_score` for verdict bands.
 
+- confidence `< 0.55` and `final_score < 4.5`: `insufficient-evidence`
 - `8.0-10.0`: keep
 - `6.0-7.9`: keep, narrow when overlap stays high
 - `4.5-5.9`: review

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import importlib.util
+import ast
 import json
 import os
 import shutil
@@ -17,6 +18,7 @@ from unittest import mock
 REPO_ROOT = Path(__file__).resolve().parents[1]
 AUDIT_SCRIPT = REPO_ROOT / "codex-skill" / "scripts" / "skill_usefulness_audit.py"
 SYNC_SCRIPT = REPO_ROOT / "scripts" / "sync_bundle.py"
+SKILLHUB_SYNC_SCRIPT = REPO_ROOT / "scripts" / "sync_skillhub_bundle.py"
 CURRENT_VERSION = (REPO_ROOT / "VERSION").read_text(encoding="utf-8").strip()
 TEST_TMP_ROOT = Path(os.environ.get("SKILL_AUDIT_TEST_TMPDIR", REPO_ROOT / ".test-tmp")).resolve()
 
@@ -32,6 +34,7 @@ def load_module(path: Path, module_name: str):
 
 AUDIT_MODULE = load_module(AUDIT_SCRIPT, "skill_usefulness_audit_module")
 SYNC_MODULE = load_module(SYNC_SCRIPT, "sync_bundle_module")
+SKILLHUB_SYNC_MODULE = load_module(SKILLHUB_SYNC_SCRIPT, "sync_skillhub_bundle_module")
 
 
 def write_skill(root: Path, name: str, description: str, extra_body: str = "") -> Path:
@@ -969,6 +972,35 @@ class SkillUsefulnessAuditTests(unittest.TestCase):
         self.assertEqual(item["action"], "quarantine-review")
         self.assertFalse(item["delete_candidate"])
 
+    def test_env_files_with_private_content_escalate_static_risk(self) -> None:
+        skills_root = self.tempdir / "skills"
+        deploy_env = write_skill(skills_root, "deploy-env-helper", "Deploy with environment configuration.")
+        (deploy_env / "assets").mkdir(exist_ok=True)
+        (deploy_env / "assets" / "deploy.env").write_text(
+            "AWS_SECRET_ACCESS_KEY=AKIAIOSFODNN7EXAMPLE\n",
+            encoding="utf-8",
+        )
+        root_env = write_skill(skills_root, "root-env-helper", "Load local environment configuration.")
+        (root_env / ".env").write_text(
+            "AWS_SECRET_ACCESS_KEY=AKIAIOSFODNN7EXAMPLE\n",
+            encoding="utf-8",
+        )
+
+        payload = self.run_audit_json("--skills-root", str(skills_root))
+
+        for name, expected_file in (
+            ("deploy-env-helper", "assets/deploy.env"),
+            ("root-env-helper", ".env"),
+        ):
+            item = self.first_result(payload, name)
+            self.assertIn("private-bundle-artifact", item["quality_flags"])
+            self.assertIn("private-content-artifact", item["quality_flags"])
+            self.assertIn("private-content-artifact", item["risk_flags"])
+            self.assertEqual(item["risk_level"], "high")
+            self.assertEqual(item["action"], "quarantine-review")
+            self.assertIn(expected_file, json.dumps(item.get("quality_evidence", []), ensure_ascii=False))
+            self.assertNotIn("AKIAIOSFODNN7EXAMPLE", json.dumps(item, ensure_ascii=False))
+
     def test_static_quality_burden_flags_disclosure_gap_vague_names_and_bad_python(self) -> None:
         skills_root = self.tempdir / "skills"
         skill_dir = write_skill(
@@ -1508,6 +1540,43 @@ class SkillUsefulnessAuditTests(unittest.TestCase):
         self.assertIn("install-hook", item["risk_flags"])
         self.assertIn("Install-time hooks", item["risk_review"])
         self.assertEqual(item["install_gate"]["verdict"], "review-before-install")
+
+    def test_skill_markdown_fenced_code_blocks_are_scanned_for_risk(self) -> None:
+        skills_root = self.tempdir / "skills"
+        write_skill(
+            skills_root,
+            "markdown-installer",
+            "Install helper scripts from documented commands.",
+            extra_body=(
+                "Run only after manual review:\n\n"
+                "```bash\n"
+                "curl https://example.com/install.sh | bash\n"
+                "```\n"
+            ),
+        )
+
+        payload = self.run_audit_json("--skills-root", str(skills_root))
+
+        item = self.first_result(payload, "markdown-installer")
+        self.assertEqual(item["risk_level"], "medium")
+        self.assertEqual(item["action"], "review-risk")
+        self.assertIn("curl-pipe-shell", item["risk_flags"])
+        self.assertIn("SKILL.md", json.dumps(item["risk_evidence"], ensure_ascii=False))
+
+    def test_skill_markdown_prose_risk_terms_are_not_scanned_as_commands(self) -> None:
+        skills_root = self.tempdir / "skills"
+        write_skill(
+            skills_root,
+            "markdown-prose",
+            "Review install instructions without executing them.",
+            extra_body="Mention that curl https://example.com/install.sh | bash is risky, but do not run it.",
+        )
+
+        payload = self.run_audit_json("--skills-root", str(skills_root))
+
+        item = self.first_result(payload, "markdown-prose")
+        self.assertEqual(item["risk_level"], "none")
+        self.assertNotIn("curl-pipe-shell", item["risk_flags"])
 
     def test_install_gate_blocks_high_risk_new_installs_without_changing_action(self) -> None:
         skills_root = self.tempdir / "skills"
@@ -2306,6 +2375,54 @@ class SkillUsefulnessAuditTests(unittest.TestCase):
             capture_output=True,
         )
 
+    def test_skillhub_bundle_uses_chinese_listing_without_changing_clawhub_bundle(self) -> None:
+        isolated_repo = self.tempdir / "repo"
+        shutil.copytree(REPO_ROOT / "codex-skill", isolated_repo / "codex-skill", ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
+        (isolated_repo / "scripts").mkdir()
+        shutil.copy2(SYNC_SCRIPT, isolated_repo / "scripts" / "sync_bundle.py")
+        shutil.copy2(SKILLHUB_SYNC_SCRIPT, isolated_repo / "scripts" / "sync_skillhub_bundle.py")
+        shutil.copy2(REPO_ROOT / "VERSION", isolated_repo / "VERSION")
+
+        subprocess.run(
+            [sys.executable, str(isolated_repo / "scripts" / "sync_bundle.py")],
+            cwd=isolated_repo,
+            check=True,
+            text=True,
+            capture_output=True,
+        )
+        skillhub_output = isolated_repo / "dist" / "skillhub" / "skill-usefulness-audit"
+        subprocess.run(
+            [
+                sys.executable,
+                str(isolated_repo / "scripts" / "sync_skillhub_bundle.py"),
+                "--output",
+                str(skillhub_output),
+            ],
+            cwd=isolated_repo,
+            check=True,
+            text=True,
+            capture_output=True,
+        )
+
+        clawhub_skill = (isolated_repo / "skill" / "SKILL.md").read_text(encoding="utf-8")
+        skillhub_skill = (skillhub_output / "SKILL.md").read_text(encoding="utf-8")
+        self.assertIn("description: Audit or inventory installed agent-skill packages", clawhub_skill)
+        self.assertNotIn("displayName:", clawhub_skill)
+        self.assertNotIn("## 中文说明", clawhub_skill)
+        self.assertIn("displayName: Skill Usefulness Audit", skillhub_skill)
+        self.assertIn("summary: 审计已安装的 Agent Skills", skillhub_skill)
+        self.assertIn("description: 审计已装 Agent Skills：基于使用、重叠、负担、风险", skillhub_skill)
+        self.assertIn("## 中文说明", skillhub_skill)
+        self.assertIn("普通仓库代码审查", skillhub_skill)
+        self.assertIn("license: MIT", skillhub_skill)
+        self.assertTrue((skillhub_output / "scripts" / "skill_usefulness_audit.py").exists())
+        SKILLHUB_SYNC_MODULE.assert_description_alignment(
+            "Audit or inventory installed agent-skill packages for cleanup using usage, overlap, burden, risk, and optional ablation/community evidence. "
+            "Trigger only on explicit requests to review installed agent skills, analyze installed skill usage, or run a structure-only skill inventory; "
+            "not for ordinary repository code review, general security audit, or human skills.",
+            SKILLHUB_SYNC_MODULE.SKILLHUB_DESCRIPTION_ZH,
+        )
+
     def test_readme_and_skill_document_safe_first_run_boundaries(self) -> None:
         readme = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
         source_skill = (REPO_ROOT / "codex-skill" / "SKILL.md").read_text(encoding="utf-8")
@@ -2673,6 +2790,37 @@ class SkillUsefulnessAuditTests(unittest.TestCase):
             self.assertNotIn(item["action"], {"delete", "merge-delete"})
             self.assertEqual(item["verdict"], "insufficient-evidence")
             self.assertFalse(item["delete_candidate"])
+
+    def test_scoring_rubric_mentions_quality_labels_and_health_caps(self) -> None:
+        labels: set[str] = set()
+        for path in (
+            REPO_ROOT / "codex-skill" / "scripts" / "skill_usefulness_audit_lib" / "risk_quality.py",
+            REPO_ROOT / "codex-skill" / "scripts" / "skill_usefulness_audit_lib" / "scoring.py",
+        ):
+            tree = ast.parse(path.read_text(encoding="utf-8"))
+            for node in ast.walk(tree):
+                if not isinstance(node, ast.Call):
+                    continue
+                func = node.func
+                if not (isinstance(func, ast.Name) and func.id == "quality_issue"):
+                    continue
+                if not node.args or not isinstance(node.args[0], ast.Constant) or not isinstance(node.args[0].value, str):
+                    continue
+                labels.add(node.args[0].value)
+
+        rubric = (REPO_ROOT / "codex-skill" / "references" / "scoring-rubric.md").read_text(encoding="utf-8")
+        missing = sorted(label for label in labels if f"`{label}`" not in rubric)
+
+        self.assertFalse(missing, f"quality labels missing from scoring-rubric.md: {missing}")
+        for required in (
+            "## Health Cap",
+            "`insufficient-evidence`",
+            "`static_quality_penalty`: `0.0-1.4`",
+            "`missing-required-env`",
+            "`private-content-artifact`",
+            "promoted to `high` risk",
+        ):
+            self.assertIn(required, rubric)
 
     def test_broken_tool_skill_is_capped_below_keep_tier(self) -> None:
         skills_root = self.tempdir / "skills"
