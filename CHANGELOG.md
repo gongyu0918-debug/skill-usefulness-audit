@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.3.13
+
+- Distinguish operation-led API/tool capabilities from documentation-only how-to wording, and trim terminal periods without breaking internal terms such as `node.js`
+- Scan fenced commands inside blockquotes and list containers without crossing two-space list boundaries, and include `.bat`, `.cmd`, `.bash`, `.zsh`, and `.fish` text scripts in static risk checks
+- Detect vendor-prefixed API keys, client secrets, secret access keys, and passwords while limiting placeholder exemptions to explicit structured example values
+- Require matching private-key block types and preserve the existing header-only and complete-key controls
+- Add a concise natural-language report preface with the audited Skill count and approximate per-turn description token load, plus locale-aware `auto` report language hints
+- Use the owner-scoped OpenClaw install route and record the 0.3.13 multi-surface release chain in `AGENTS.md`
+
 ## 0.3.12
 
 - Scan CommonMark-style fenced code blocks in `SKILL.md`, including `~~~` fences, 0-3 space indented fences, and unclosed trailing fences

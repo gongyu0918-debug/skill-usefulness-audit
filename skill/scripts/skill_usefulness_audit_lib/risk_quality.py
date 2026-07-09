@@ -118,31 +118,95 @@ def install_surface_labels(path: Path, relative: str, text: str) -> set[str]:
     return labels
 
 
+def markdown_container_line(line: str) -> tuple[str, int, int, bool]:
+    value = line
+    quote_depth = 0
+    while True:
+        quote = re.match(r"^ {0,3}>[ \t]?", value)
+        if not quote:
+            break
+        quote_depth += 1
+        value = value[quote.end() :]
+    indent = len(value) - len(value.lstrip(" \t"))
+    value = value.lstrip(" \t")
+    list_marker = re.match(r"(?:[-+*]|\d+[.)])(?:[ \t]+)", value)
+    has_list_marker = bool(list_marker)
+    if list_marker:
+        indent += list_marker.end()
+        value = value[list_marker.end() :].lstrip(" \t")
+    return value, quote_depth, indent, has_list_marker
+
+
+def preceding_list_indent(
+    lines: list[tuple[str, int, int, bool]],
+    index: int,
+    quote_depth: int,
+    opening_indent: int,
+) -> int | None:
+    if opening_indent <= 0:
+        return None
+    cursor = index - 1
+    while cursor >= 0:
+        line, current_quote_depth, indent, has_list_marker = lines[cursor]
+        if current_quote_depth != quote_depth:
+            break
+        if not line.strip():
+            cursor -= 1
+            continue
+        if has_list_marker and indent <= opening_indent:
+            return indent
+        if indent < opening_indent:
+            break
+        cursor -= 1
+    return None
+
+
 def fenced_code_blocks(text: str) -> list[str]:
     blocks: list[str] = []
-    lines = text.splitlines()
-    opening_pattern = re.compile(r"^ {0,3}(`{3,}|~{3,})[^\n]*$")
+    lines = [markdown_container_line(line) for line in text.splitlines()]
+    opening_pattern = re.compile(r"^(`{3,}|~{3,})[^\n]*$")
     index = 0
     while index < len(lines):
-        opening = opening_pattern.match(lines[index])
+        opening_line, opening_quote_depth, opening_indent, opening_list_marker = lines[index]
+        opening_list_container = (
+            opening_list_marker
+            or opening_indent >= 4
+            or preceding_list_indent(lines, index, opening_quote_depth, opening_indent) is not None
+        )
+        opening = opening_pattern.match(opening_line)
         if not opening:
             index += 1
             continue
         marker = opening.group(1)
         marker_char = marker[0]
         marker_length = len(marker)
-        closing_pattern = re.compile(rf"^ {{0,3}}{re.escape(marker_char) * marker_length}{re.escape(marker_char)}*\s*$")
+        closing_pattern = re.compile(rf"^{re.escape(marker_char) * marker_length}{re.escape(marker_char)}*\s*$")
         content: list[str] = []
         index += 1
+        container_boundary = False
         while index < len(lines):
-            if closing_pattern.match(lines[index]):
+            line, quote_depth, indent, _list_marker = lines[index]
+            if line.strip() and opening_quote_depth and quote_depth < opening_quote_depth:
+                container_boundary = True
                 break
-            content.append(lines[index])
+            if (
+                line.strip()
+                and opening_list_container
+                and quote_depth == opening_quote_depth
+                and indent < opening_indent
+            ):
+                container_boundary = True
+                break
+            if closing_pattern.match(line):
+                break
+            content.append(line)
             index += 1
         if content and "\n".join(content).strip():
             blocks.append("\n".join(content))
-        if index < len(lines) and closing_pattern.match(lines[index]):
+        if index < len(lines) and closing_pattern.match(lines[index][0]):
             index += 1
+        elif container_boundary:
+            continue
     return blocks
 
 
@@ -407,17 +471,20 @@ def python_import_error_files(root: Path, files: list[Path]) -> list[str]:
     return matches
 
 
-EXAMPLE_CREDENTIAL_MARKERS = (
-    "changeme",
-    "demo",
-    "dummy",
-    "example",
-    "placeholder",
-    "redacted",
-    "sample",
-    "test",
-    "token_value",
-    "your_",
+EXAMPLE_CREDENTIAL_PATTERNS = (
+    re.compile(
+        r"(?:change[_-]?me|placeholder|redacted|your)(?:[_-][a-z0-9]+)*",
+        re.IGNORECASE,
+    ),
+    re.compile(
+        r"(?:demo|dummy|example|sample)[_-]"
+        r"(?:credential|key|secret|token|value|"
+        r"(?:api|access|auth|session)[_-]?(?:key|secret|token)|"
+        r"refresh[_-]?token|client[_-]?secret|secret[_-]?access[_-]?key|"
+        r"password|private[_-]?key)"
+        r"(?:[_-][a-z0-9]+)*",
+        re.IGNORECASE,
+    ),
 )
 
 
@@ -425,8 +492,7 @@ def private_content_match_is_example(label: str, match: re.Match[str]) -> bool:
     if label != "credential-assignment":
         return False
     value = match.group(1) if match.lastindex else match.group(0)
-    normalized = value.lower()
-    return any(marker in normalized for marker in EXAMPLE_CREDENTIAL_MARKERS)
+    return any(pattern.fullmatch(value) for pattern in EXAMPLE_CREDENTIAL_PATTERNS)
 
 
 def private_content_files(root: Path, files: list[Path]) -> tuple[list[str], dict[str, int]]:

@@ -78,13 +78,14 @@ Use the protected-capability branch in the rubric for those skills.
 Run the audit script after collecting evidence:
 
 ```bash
+REPORT_LANGUAGE=en  # use zh-CN when the current user invocation is Chinese
 python scripts/skill_usefulness_audit.py audit \
   --skills-root ./skills \
   --usage-file ./usage.json \
   --history-file ./history.jsonl \
   --ablation-file ./ablation.json \
   --community-file ./community.json \
-  --report-language auto \
+  --report-language "$REPORT_LANGUAGE" \
   --markdown-out ./skill-audit-report.md \
   --ablation-plan-out ./skill-ablation-plan.json
 ```
@@ -98,7 +99,7 @@ Input contracts:
 - `--history-file`: raw transcript export used only when direct usage counts are weak or missing. Mentions become `history_mentions` / `suspected_invocations`, not direct `calls`.
 - `--ablation-file`: normalized JSON or JSONL with skill-on versus skill-off case results.
 - `--community-file`: optional offline JSON, JSONL, CSV, or TSV registry metrics.
-- `--report-language`: Markdown display language. Pass `zh-CN` when the user invoked the skill in Chinese, `en` for English, and `auto` or omit it when the language is unclear. Unsupported values fall back to English.
+- `--report-language`: Markdown display language. The agent must pass `zh-CN` when the current user invocation is Chinese and `en` when it is English. `auto` reads `SKILL_AUDIT_REPORT_LANGUAGE` or the process locale, then falls back to English when no supported hint is available.
 - `--json-out`: optional raw machine-readable report. Use it only when the user asks for JSON/raw data, another tool will consume the evidence, or you need a private local artifact for verification. Do not paste raw JSON into chat unless requested.
 - `--ablation-plan-out`: optional JSON plan that estimates model cost and narrows ablation to high-value candidates.
 - `--ablation-baseline-cases`, `--ablation-initial-cases`, `--ablation-expand-cases`, `--ablation-max-cases`: optional case-count overrides for the ablation plan.
@@ -111,7 +112,7 @@ Missing env means not configured in the current audit process, not proof that th
 
 ## Output Contract
 
-Return a front-of-report Decision Summary first, then the full score table, recommended actions, delete/merge candidates when present, missing evidence, quality burden, and risk review when relevant.
+Start the Markdown report with a short natural-language notice showing the audited Skill count and the approximate number of tokens their descriptions use when the host loads them every turn. Then return the Decision Summary, full score table, recommended actions, delete/merge candidates when present, missing evidence, quality burden, and risk review when relevant.
 
 For Markdown reports, match the user's invocation language when it is supported. Keep skill names, file paths, CLI flags, env vars, action codes, risk flags, and JSON field names in English. If the user language is unsupported or unclear, use English.
 

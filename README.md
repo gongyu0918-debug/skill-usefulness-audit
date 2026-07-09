@@ -10,7 +10,7 @@ The skill follows the AgentSkills folder layout used by OpenClaw, Hermes, Claude
 
 | Host | Current fit | Install note |
 | --- | --- | --- |
-| OpenClaw | Native ClawHub bundle with OpenClaw metadata and Python requirement. | Use `openclaw skills install skill-usefulness-audit` or copy `skill/` through your OpenClaw skill workflow. |
+| OpenClaw | Native ClawHub bundle with OpenClaw metadata and Python requirement. | Use `openclaw skills install @gongyu0918-debug/skill-usefulness-audit` or copy `skill/` through your OpenClaw skill workflow. |
 | Hermes | AgentSkills-compatible structure with Hermes metadata and terminal requirement. | Copy the skill contents into `~/.hermes/skills/skill-usefulness-audit/` or a configured external skills directory. |
 | Claude Code | AgentSkills-compatible `SKILL.md`; manual invocation is preferred. | Copy the skill contents into `~/.claude/skills/skill-usefulness-audit/` or `.claude/skills/skill-usefulness-audit/`. |
 | Codex | Existing runtime source remains in `codex-skill/`. | Copy `codex-skill/` into a Codex skills directory or run the script directly from the repo. |
@@ -75,11 +75,11 @@ python codex-skill/scripts/skill_usefulness_audit.py audit \
 | `bloated-helper` | 5.2 | `review-burden` | high activation, little impact, heavy references/assets |
 | `shell-installer` | 6.4 | `quarantine-review` | useful, but high-risk execution pattern (`risk_score >= 4.0`) |
 
-The Markdown report is the default user-facing artifact. It starts with a Decision Summary that groups skills into keep, observe, human-review, merge/remove, and new-install-gate buckets before the evidence tables. Write a JSON report only when the user asks for raw data, machine-readable evidence, or automation input. The cost-efficient ablation plan is written only when `--ablation-plan-out` is provided.
+The Markdown report is the default user-facing artifact. It opens with a short notice showing how many Skills were audited and the approximate number of tokens their descriptions use when the host loads them every turn. The report then gives a Decision Summary that groups skills into keep, observe, human-review, merge/remove, and new-install-gate buckets before the evidence tables. Write a JSON report only when the user asks for raw data, machine-readable evidence, or automation input. The cost-efficient ablation plan is written only when `--ablation-plan-out` is provided.
 
 When returning results in chat: Do not paste raw JSON unless the user asks for it. Use `codex-skill/references/report-narration-prompt.md` to turn the Markdown or JSON evidence into a short conversational summary.
 
-Use `--report-language zh-CN` when the user invokes the audit in Chinese. Use `--report-language en` for English. `auto` and unsupported values fall back to English so unclear prompts do not produce low-quality localization. This option only changes Markdown wording; JSON field names, action codes, risk flags, and scores remain stable.
+Use `--report-language zh-CN` when the user invokes the audit in Chinese and `--report-language en` for English. Agents should select this from the user's current invocation language. `auto` reads `SKILL_AUDIT_REPORT_LANGUAGE` or the process locale, then falls back to English when no supported hint is available. This option only changes Markdown wording; JSON field names, action codes, risk flags, and scores remain stable.
 
 ## How To Read The Report
 
@@ -110,7 +110,7 @@ The tool works with no extra files, but direct evidence gives better results.
 | `--history-file` | text, JSON, JSONL | transcript text used as weak fallback evidence; mentions are reported separately from direct `calls` |
 | `--ablation-file` | JSON, JSONL | skill-on versus skill-off cases |
 | `--community-file` | JSON, JSONL, CSV, TSV | `rating`, `downloads`, `installs_current`, `installs_all_time`, `trending_7d`, `stars`, `comments_count`, `last_updated` |
-| `--report-language` | `auto`, `en`, `zh-CN` | Markdown display language; unsupported or unclear values fall back to English |
+| `--report-language` | `auto`, `en`, `zh-CN` | Markdown display language; agents use the user's invocation language, while `auto` reads an environment/locale hint and otherwise falls back to English |
 | `--json-out` | JSON | optional raw machine-readable report; use only when requested or when another tool will consume it |
 | `--ablation-plan-out` | JSON | cost-efficient ablation plan with candidate skills, early-stop rules, and model-cost estimates |
 
@@ -178,7 +178,19 @@ python codex-skill/scripts/skill_usefulness_audit.py audit \
 
 ## Publish
 
-```bash
+```powershell
 python scripts/sync_bundle.py
-clawhub publish ./skill --slug skill-usefulness-audit --name "skill-usefulness-audit" --version 0.3.12 --tags latest,audit,skills,openclaw --changelog "Fix fenced-code, risk-scan, classification, and private-key edge cases"
+$sha = git rev-parse HEAD
+clawhub --no-input skill publish ./skill `
+  --owner gongyu0918-debug `
+  --slug skill-usefulness-audit `
+  --name skill-usefulness-audit `
+  --version 0.3.13 `
+  --tags latest,audit,skills,openclaw `
+  --topics audit,ablation,agent-skills `
+  --source-repo gongyu0918-debug/skill-usefulness-audit `
+  --source-commit $sha `
+  --source-ref v0.3.13 `
+  --source-path skill `
+  --changelog "Fix audit classification, risk scanning, credential detection, and report context summary"
 ```

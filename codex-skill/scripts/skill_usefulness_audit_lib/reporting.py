@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import locale
+
 from .common import *
 from .scoring import *
 
@@ -362,11 +364,42 @@ def normalize_report_language(value: object) -> str:
     if not raw:
         return "en"
     normalized = raw.lower().replace("_", "-")
-    if normalized in {"zh", "zh-cn", "zh-hans", "cn", "chinese", "中文", "简体中文"}:
+    if normalized == "auto":
+        hint = ""
+        for name in ("SKILL_AUDIT_REPORT_LANGUAGE", "LC_ALL", "LC_MESSAGES", "LANG"):
+            candidate = str(os.environ.get(name, "") or "").strip()
+            if not candidate or candidate.lower().replace("_", "-") in {"c", "c.utf-8", "posix"}:
+                continue
+            hint = candidate
+            break
+        if not hint:
+            hint = str(locale.getlocale()[0] or "")
+        normalized = hint.lower().replace("_", "-") if hint else "en"
+    if normalized in {"zh", "zh-cn", "zh-hans", "zh-sg", "cn", "chinese", "中文", "简体中文"}:
+        return "zh-CN"
+    if normalized.startswith("chinese (simplified)"):
+        return "zh-CN"
+    if normalized.startswith(("zh-cn.", "zh-hans.", "zh-sg.")):
         return "zh-CN"
     if normalized in {"en", "en-us", "en-gb", "english"}:
         return "en"
+    if normalized.startswith("en-"):
+        return "en"
     return "en"
+
+
+def description_load_notice(skill_count: int, context_units: int, language: str) -> str:
+    if normalize_report_language(language) == "zh-CN":
+        return (
+            f"> 本次审计纳入 {skill_count} 个 Skill；如果平台每轮加载这些 Skill 的 description，"
+            f"约占 {context_units} 个 token。"
+        )
+    skill_label = "skill" if skill_count == 1 else "skills"
+    description_load = "Its description uses" if skill_count == 1 else "Their descriptions use"
+    return (
+        f"> This audit covers {skill_count} {skill_label}. {description_load} about {context_units} tokens "
+        "when loaded on every turn."
+    )
 
 
 def report_text(language: str, key: str) -> str:

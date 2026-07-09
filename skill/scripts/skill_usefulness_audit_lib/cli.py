@@ -377,6 +377,10 @@ def run_audit(args: argparse.Namespace) -> int:
     missing = [item for item in ranked if item["missing_usage"] or item["missing_ablation"] or item["missing_community"]]
     report_mode = determine_report_mode(usage_paths, history_paths, ablation_paths, ranked)
     report_language = normalize_report_language(getattr(args, "report_language", "auto"))
+    description_context_units = sum(
+        int(item["resource_metrics"].get("description_context_units", 0))  # type: ignore[union-attr]
+        for item in ranked
+    )
     ablation_plan = None
     if args.ablation_plan_out:
         ablation_plan = build_ablation_plan(
@@ -414,6 +418,12 @@ def run_audit(args: argparse.Namespace) -> int:
         )
 
     report_parts = [
+        description_load_notice(
+            len(ranked),
+            description_context_units,
+            report_language,
+        ),
+        "",
         f"# {report_text(report_language, 'title')}",
         "",
         f"- {report_text(report_language, 'skills_audited')}: {len(ranked)}",
@@ -684,7 +694,10 @@ def build_parser() -> argparse.ArgumentParser:
     audit_parser.add_argument(
         "--report-language",
         default="auto",
-        help="Markdown report language: auto, en, or zh-CN. Unsupported or unclear values fall back to English.",
+        help=(
+            "Markdown report language: auto, en, or zh-CN. Auto reads SKILL_AUDIT_REPORT_LANGUAGE or the "
+            "process locale; unsupported or unclear values fall back to English."
+        ),
     )
     audit_parser.add_argument("--json-out", help="Write machine-readable JSON output to this file.")
     audit_parser.add_argument("--ablation-plan-out", help="Write a cost-efficient ablation plan JSON file.")

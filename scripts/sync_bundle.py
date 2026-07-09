@@ -28,7 +28,7 @@ OPENCLAW_NOTICE = """## ClawHub / OpenClaw Edition
 This ClawHub bundle is packaged for OpenClaw. Install it from an OpenClaw workspace with:
 
 ```bash
-openclaw skills install skill-usefulness-audit
+openclaw skills install @gongyu0918-debug/skill-usefulness-audit
 ```
 
 OpenClaw picks up installed workspace skills in the next session. For other agent hosts, use the GitHub repository instead: https://github.com/gongyu0918-debug/skill-usefulness-audit

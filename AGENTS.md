@@ -14,14 +14,41 @@
 - Publish ClawHub from the generated `skill/` directory only:
 
 ```powershell
-clawhub --no-input publish "E:\codex wprkspace\skill useful\skill-usefulness-audit\skill" --slug skill-usefulness-audit --name "skill-usefulness-audit" --version <version> --tags latest,audit,skills,openclaw --changelog "<short changelog>"
+$version = Get-Content .\VERSION -Raw
+$version = $version.Trim()
+$sha = git rev-parse HEAD
+$tag = "v$version"
+clawhub --no-input skill publish .\skill `
+  --owner gongyu0918-debug `
+  --slug skill-usefulness-audit `
+  --name skill-usefulness-audit `
+  --version $version `
+  --tags latest,audit,skills,openclaw `
+  --topics audit,ablation,agent-skills `
+  --source-repo gongyu0918-debug/skill-usefulness-audit `
+  --source-commit $sha `
+  --source-ref $tag `
+  --source-path skill `
+  --changelog "<short changelog>"
 ```
 
-- After publishing, inspect the package and confirm the latest version, moderation status, and tags.
+- After publishing, inspect the package and confirm the latest version, moderation status, topics, all four individual tags, and local-versus-remote file hashes.
+- Keep SkillHub packaging on `skillhub-<version>-package-filter`; merge the validated `main` release into that branch, run `scripts\sync_skillhub_bundle.py`, validate the generated `dist\skillhub\skill-usefulness-audit` directory, then publish that directory only.
+- Keep skills.sh packaging on `skills-sh-<version>-package`; merge the validated `main` release into that branch, run `scripts\sync_skills_sh_bundle.py`, and validate the `skills/` collection root locally and through the GitHub direct path.
+
+## 0.3.13 Modification Chain
+
+- Starting baseline: GitHub/ClawHub/SkillHub `0.3.12`, local and remote `main` at `9aa2c09c38e0d368d18ec126bf91e67dbf97fe30`.
+- Accepted scope: only reproduced classification, tokenization, fenced-container, script-suffix, credential, private-key, scoped-install, report-language, and report-context-summary issues.
+- Baseline evidence: `python -B -m unittest discover -s tests -v` ran 116 tests successfully; source and bundle self-audits both returned `observe-30d`, score `3.9`, risk `none`, and expected `description-bloat`.
+- Candidate evidence: the focused regression set ran 17 tests successfully; the full suite ran 124 tests successfully; source and bundle self-audits stayed aligned at the same score/action/risk baseline.
+- A/B result: all seven reproduced 0.3.12 defects changed to the intended 0.3.13 result, and final review closed three candidate regressions covering how-to classification, two-space list-fence boundaries, and structured example credentials. Neighboring controls for real operational skills, real credentials, complete keys, header-only keys, top-level fences, prose-only risk wording, `.sh`, plain API classification, and internal `node.js` punctuation remained unchanged.
+- Report behavior: agents pass `zh-CN` or `en` from the current user invocation; `auto` also accepts `SKILL_AUDIT_REPORT_LANGUAGE` or locale hints. Markdown starts with a natural-language Skill count and approximate per-turn description token load; JSON field names and scoring remain stable.
+- Release gates: do not publish unless the release branch is only ahead of `origin/main` by this change, `git diff --check` passes, bundle sync is clean, all tests pass, and independent review finds no unresolved regression.
 
 ## Recent 0.3.x Review Baseline
 
-- Current published baseline is `0.3.12`: GitHub `main`, tag `v0.3.12`, GitHub Release, and ClawHub latest should all agree before starting a new review.
+- The `0.3.13` release starts from the aligned `0.3.12` baseline. After publication, GitHub `main`, tag `v0.3.13`, GitHub Release, ClawHub latest, SkillHub, and the two dedicated package branches must agree on the release version and source lineage.
 - The 0.3.1-0.3.2 hardening round fixed subprocess double-counting, high-risk review retention, structure-only `insufficient-evidence`, opt-in ablation plans, prompt-bloat pressure, and Windows-friendly test temp directories.
 - The 0.3.5-0.3.7 parser and compatibility rounds fixed CJK and kana/hangul identity preservation, no-PyYAML block-list and inline-list parsing, nested OpenClaw metadata, duplicate install visibility, broken/meaningless contract detection, and reference pollution checks.
 - The 0.3.8 release fixed Hermes v0.17.0 install-scan false positives, nested inline-list fallback parity, trailing inline-list comma parity, and verified ClawHub install through an isolated `HERMES_HOME`.

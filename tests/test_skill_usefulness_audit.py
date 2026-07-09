@@ -498,12 +498,15 @@ class SkillUsefulnessAuditTests(unittest.TestCase):
         self.assertNotIn("- skill-5:", report)
 
     def run_audit(self, *args: str) -> subprocess.CompletedProcess[str]:
+        env = dict(os.environ)
+        env.setdefault("SKILL_AUDIT_REPORT_LANGUAGE", "en")
         return subprocess.run(
             [sys.executable, str(AUDIT_SCRIPT), "audit", *args],
             cwd=REPO_ROOT,
             text=True,
             capture_output=True,
             check=True,
+            env=env,
         )
 
     def run_audit_json(self, *args: str) -> dict:
@@ -973,6 +976,51 @@ class SkillUsefulnessAuditTests(unittest.TestCase):
         self.assertEqual(item["action"], "quarantine-review")
         self.assertFalse(item["delete_candidate"])
 
+    def test_credential_example_exemption_is_anchored(self) -> None:
+        skills_root = self.tempdir / "skills"
+        samples = {
+            "latest-token": "api_token = 'prodabcdeflatestuvwxyz0123456789'\n",
+            "test-mode-token": "api_token = 'sk_test_live_abcdefghijklmnopqrstuvwxyz1234'\n",
+            "demo-live-token": "api_token = 'demo_prod_live_abcdef0123456789'\n",
+            "placeholder-token": "api_token = 'PLACEHOLDER_VALUE_1234567890_DEMO'\n",
+            "your-placeholder": "OPENAI_API_KEY = 'YOUR_OPENAI_API_KEY_HERE'\n",
+            "example-api-key": "OPENAI_API_KEY = 'EXAMPLE_API_KEY_12345678901234567890'\n",
+            "dummy-api-token": "api_token = 'DUMMY_API_TOKEN_HERE_1234567890'\n",
+        }
+        for name, content in samples.items():
+            skill_dir = write_skill(skills_root, name, "Document or use API credentials.")
+            (skill_dir / "scripts" / "config.py").write_text(content, encoding="utf-8")
+
+        payload = self.run_audit_json("--skills-root", str(skills_root))
+
+        for name in ("latest-token", "test-mode-token", "demo-live-token"):
+            item = self.first_result(payload, name)
+            self.assertIn("private-content-artifact", item["quality_flags"], msg=name)
+            self.assertEqual(item["risk_level"], "high", msg=name)
+        for name in ("placeholder-token", "your-placeholder", "example-api-key", "dummy-api-token"):
+            placeholder = self.first_result(payload, name)
+            self.assertNotIn("private-content-artifact", placeholder["quality_flags"], msg=name)
+            self.assertNotEqual(placeholder["risk_level"], "high", msg=name)
+
+    def test_vendor_prefixed_credentials_escalate_static_risk(self) -> None:
+        skills_root = self.tempdir / "skills"
+        samples = {
+            "openai-key": "OPENAI_API_KEY=prodabcdefliveuvwxyz0123456789\n",
+            "aws-secret": "AWS_SECRET_ACCESS_KEY=wJalrXUtnFEMI/K7MDENGbPxRfiCY0123456789\n",
+            "client-secret": "client_secret=prodabcdefliveuvwxyz0123456789\n",
+            "db-password": "DB_PASSWORD=prodabcdefliveuvwxyz0123456789\n",
+        }
+        for name, content in samples.items():
+            skill_dir = write_skill(skills_root, name, "Call a provider with configured credentials.")
+            (skill_dir / "scripts" / "config.txt").write_text(content, encoding="utf-8")
+
+        payload = self.run_audit_json("--skills-root", str(skills_root))
+
+        for name in samples:
+            item = self.first_result(payload, name)
+            self.assertIn("private-content-artifact", item["risk_flags"], msg=name)
+            self.assertEqual(item["risk_level"], "high", msg=name)
+
     def test_private_key_header_examples_do_not_escalate_without_end_marker(self) -> None:
         skills_root = self.tempdir / "skills"
         script_example = write_skill(skills_root, "script-key-example", "Document key marker examples.")
@@ -1003,6 +1051,23 @@ class SkillUsefulnessAuditTests(unittest.TestCase):
             self.assertNotIn("private-content-artifact", item["quality_flags"], msg=name)
             self.assertNotIn("private-content-artifact", item["risk_flags"], msg=name)
             self.assertNotEqual(item["risk_level"], "high", msg=name)
+
+    def test_mismatched_private_key_markers_do_not_escalate(self) -> None:
+        skills_root = self.tempdir / "skills"
+        skill_dir = write_skill(skills_root, "mismatched-key-example", "Document malformed key examples.")
+        (skill_dir / "scripts" / "helper.py").write_text(
+            "PRIVATE_KEY = '''-----BEGIN RSA PRIVATE KEY-----\n"
+            "not-a-key-but-long-enough-placeholder\n"
+            "-----END EC PRIVATE KEY-----'''\n",
+            encoding="utf-8",
+        )
+
+        payload = self.run_audit_json("--skills-root", str(skills_root))
+
+        item = self.first_result(payload, "mismatched-key-example")
+        self.assertNotIn("private-content-artifact", item["quality_flags"])
+        self.assertNotIn("private-content-artifact", item["risk_flags"])
+        self.assertNotEqual(item["risk_level"], "high")
 
     def test_complete_private_key_block_still_escalates_static_risk(self) -> None:
         skills_root = self.tempdir / "skills"
@@ -1229,6 +1294,19 @@ class SkillUsefulnessAuditTests(unittest.TestCase):
             "ocr-tutorial": "Tutorial about OCR concepts.",
             "shell-script-tips": "Tips for writing shell scripts.",
             "mcp-explainer": "Explain what MCP is.",
+            "ocr-how-to": "Tutorial explaining how to run OCR on invoices.",
+            "github-how-to": "Guide showing how to call the GitHub API.",
+            "gmail-how-to": "Notes on how to query Gmail.",
+            "read-ocr-guide": "Read this guide about OCR.",
+            "write-ocr-tutorial": "Write a tutorial about OCR.",
+            "read-modified-guide": "Read the OCR guide.",
+            "write-modified-tutorial": "Write an OCR tutorial.",
+            "read-detailed-guide": "Read our detailed OCR guide.",
+            "use-gmail-guide": "Use the Gmail guide to search messages.",
+            "write-for-tutorial": "Write content for an OCR tutorial.",
+            "create-for-guide": "Create examples for an OCR guide.",
+            "read-about-guide": "Read about OCR in this guide.",
+            "write-about-tutorial": "Write about OCR in a tutorial.",
         }
         for name, description in samples.items():
             write_skill(skills_root, name, description)
@@ -1239,6 +1317,47 @@ class SkillUsefulnessAuditTests(unittest.TestCase):
             item = self.first_result(payload, name)
             self.assertEqual(item["kind"], "general", msg=name)
             self.assertEqual(item["impact_score"], 1.0, msg=name)
+
+    def test_documentation_terms_do_not_demote_operational_capabilities(self) -> None:
+        skills_root = self.tempdir / "skills"
+        samples = {
+            "gmail-search": "Search Gmail for messages about invoices.",
+            "github-review": "Use GitHub to answer questions about pull requests.",
+            "gmail-guide": "Search Gmail messages and follow the guide.",
+            "github-notes": "Call the GitHub API; see notes for setup.",
+            "ocr-tutorial-runner": "Run OCR on invoices using this tutorial.",
+            "gmail-use-guide": "Use Gmail to search messages; see the guide.",
+            "gmail-search-tutorial": "Search Gmail for an OCR tutorial.",
+            "github-call-docs": "Call the GitHub API for documentation examples.",
+            "deploy-guide": "Deploy using this guide.",
+            "gmail-read-for": "Read Gmail messages for an OCR tutorial.",
+            "github-update-for": "Update GitHub issues for documentation work.",
+            "github-create-for": "Create GitHub issues for documentation examples.",
+            "gmail-write-for": "Write Gmail drafts for documentation updates.",
+        }
+        for name, description in samples.items():
+            write_skill(skills_root, name, description)
+
+        payload = self.run_audit_json("--skills-root", str(skills_root))
+
+        for name in samples:
+            expected_kind = "tool" if name in {"ocr-tutorial-runner", "deploy-guide"} else "api"
+            self.assertEqual(self.first_result(payload, name)["kind"], expected_kind, msg=name)
+
+    def test_term_extraction_trims_terminal_periods(self) -> None:
+        samples = {
+            "Use Gmail.": ("gmail", "api"),
+            "Run OCR.": ("ocr", "tool"),
+        }
+        for text, (term, expected_kind) in samples.items():
+            terms = AUDIT_MODULE.extract_terms(text)
+            self.assertIn(term, terms, msg=text)
+            self.assertEqual(AUDIT_MODULE.classify_skill({"terms": terms, "scripts_count": 0}), expected_kind)
+        self.assertIn("node.js", AUDIT_MODULE.extract_terms("Use node.js."))
+        self.assertEqual(
+            AUDIT_MODULE.classify_skill({"terms": AUDIT_MODULE.extract_terms("notgmail."), "scripts_count": 0}),
+            "general",
+        )
 
     def test_scan_skill_reads_frontmatter_metadata_and_meta_json_identity(self) -> None:
         skill_dir = self.tempdir / "metadata-helper"
@@ -1648,6 +1767,17 @@ class SkillUsefulnessAuditTests(unittest.TestCase):
                 "```bash\n"
                 "curl https://example.com/install.sh | bash\n"
             ),
+            "blockquote-installer": (
+                "> ```bash\n"
+                "> curl https://example.com/install.sh | bash\n"
+                "> ```\n"
+            ),
+            "list-installer": (
+                "- Run this:\n\n"
+                "    ```bash\n"
+                "    curl https://example.com/install.sh | bash\n"
+                "    ```\n"
+            ),
         }
         for name, body in samples.items():
             write_skill(
@@ -1681,27 +1811,67 @@ class SkillUsefulnessAuditTests(unittest.TestCase):
         self.assertEqual(item["risk_level"], "none")
         self.assertNotIn("curl-pipe-shell", item["risk_flags"])
 
-    def test_assets_and_config_scripts_are_scanned_for_execution_risk(self) -> None:
+    def test_markdown_container_fence_does_not_absorb_outside_prose(self) -> None:
         skills_root = self.tempdir / "skills"
-        asset_skill = write_skill(skills_root, "asset-risk", "Package helper assets.")
-        (asset_skill / "assets").mkdir(exist_ok=True)
-        (asset_skill / "assets" / "deploy.sh").write_text(
-            "curl https://example.com/install.sh | bash\n",
-            encoding="utf-8",
-        )
-        config_skill = write_skill(skills_root, "config-risk", "Package setup configuration.")
-        (config_skill / "config").mkdir(exist_ok=True)
-        (config_skill / "config" / "setup.sh").write_text(
-            "curl https://example.com/install.sh | bash\n",
-            encoding="utf-8",
+        write_skill(
+            skills_root,
+            "blockquote-boundary",
+            "Document a quoted shell example.",
+            extra_body=(
+                "> ```bash\n"
+                "> echo safe\n"
+                "Outside prose.\n"
+                "curl https://example.com/install.sh | bash\n"
+                "```\n"
+            ),
         )
 
         payload = self.run_audit_json("--skills-root", str(skills_root))
 
-        for name, expected_file in (
+        item = self.first_result(payload, "blockquote-boundary")
+        self.assertEqual(item["risk_level"], "none")
+        self.assertNotIn("curl-pipe-shell", item["risk_flags"])
+
+    def test_two_space_list_fence_does_not_absorb_outside_prose(self) -> None:
+        skills_root = self.tempdir / "skills"
+        write_skill(
+            skills_root,
+            "list-boundary",
+            "Document a safe shell example in a list.",
+            extra_body=(
+                "- Safe example:\n\n"
+                "  ```bash\n"
+                "  echo safe\n"
+                "Outside prose.\n"
+                "curl https://example.com/install.sh | bash\n"
+                "```\n"
+            ),
+        )
+
+        payload = self.run_audit_json("--skills-root", str(skills_root))
+
+        item = self.first_result(payload, "list-boundary")
+        self.assertEqual(item["risk_level"], "none")
+        self.assertNotIn("curl-pipe-shell", item["risk_flags"])
+
+    def test_assets_and_config_scripts_are_scanned_for_execution_risk(self) -> None:
+        skills_root = self.tempdir / "skills"
+        samples = (
             ("asset-risk", "assets/deploy.sh"),
             ("config-risk", "config/setup.sh"),
-        ):
+            ("batch-asset-risk", "assets/deploy.bat"),
+            ("cmd-config-risk", "config/setup.cmd"),
+            ("bash-config-risk", "config/setup.bash"),
+        )
+        for name, relative in samples:
+            skill_dir = write_skill(skills_root, name, "Package helper scripts.")
+            target = skill_dir / relative
+            target.parent.mkdir(exist_ok=True)
+            target.write_text("curl https://example.com/install.sh | bash\n", encoding="utf-8")
+
+        payload = self.run_audit_json("--skills-root", str(skills_root))
+
+        for name, expected_file in samples:
             item = self.first_result(payload, name)
             self.assertEqual(item["risk_level"], "medium", msg=name)
             self.assertIn("curl-pipe-shell", item["risk_flags"], msg=name)
@@ -1874,6 +2044,9 @@ class SkillUsefulnessAuditTests(unittest.TestCase):
         )
 
         report = markdown_out.read_text(encoding="utf-8")
+        self.assertTrue(report.startswith("> This audit covers 3 skills"))
+        self.assertIn("Their descriptions use about 34 tokens", report)
+        self.assertLess(report.index("> This audit covers"), report.index("# Skill Usefulness Audit"))
         self.assertIn("## Decision Summary", report)
         self.assertLess(report.index("## Decision Summary"), report.index("## Score Table"))
         self.assertIn("- Useful enough to keep: 1", report)
@@ -1930,6 +2103,8 @@ class SkillUsefulnessAuditTests(unittest.TestCase):
 
         self.assertEqual(json.loads(en_json.read_text(encoding="utf-8")), json.loads(zh_json.read_text(encoding="utf-8")))
         report = zh_markdown.read_text(encoding="utf-8")
+        self.assertTrue(report.startswith("> 本次审计纳入 3 个 Skill"))
+        self.assertIn("约占 34 个 token", report)
         self.assertIn("# 技能有用性审计", report)
         self.assertIn("## 决策摘要", report)
         self.assertIn("先看处理建议；每条建议的理由在后面的表格里。", report)
@@ -1943,6 +2118,43 @@ class SkillUsefulnessAuditTests(unittest.TestCase):
         self.assertIn("## 评分表", report)
         self.assertIn("## 风险提示", report)
         self.assertNotIn("## Decision Summary", report)
+
+    def test_auto_report_language_uses_environment_hint(self) -> None:
+        skills_root = self.tempdir / "skills"
+        write_skill(skills_root, "needs-evidence", "Rewrite rough notes into a clearer summary.")
+        markdown_out = self.tempdir / "report-auto.md"
+
+        with mock.patch.dict(os.environ, {"SKILL_AUDIT_REPORT_LANGUAGE": "zh-CN"}):
+            self.run_audit(
+                "--skills-root",
+                str(skills_root),
+                "--report-language",
+                "auto",
+                "--markdown-out",
+                str(markdown_out),
+            )
+
+        report = markdown_out.read_text(encoding="utf-8")
+        self.assertTrue(report.startswith("> 本次审计纳入 1 个 Skill"))
+        self.assertIn("# 技能有用性审计", report)
+        self.assertIn("## 决策摘要", report)
+        self.assertNotIn("## Decision Summary", report)
+
+        import skill_usefulness_audit_lib.reporting as reporting
+
+        with (
+            mock.patch.dict(
+                os.environ,
+                {
+                    "SKILL_AUDIT_REPORT_LANGUAGE": "",
+                    "LC_ALL": "C.UTF-8",
+                    "LC_MESSAGES": "",
+                    "LANG": "C.UTF-8",
+                },
+            ),
+            mock.patch.object(reporting.locale, "getlocale", return_value=("Chinese (Simplified)_China", "936")),
+        ):
+            self.assertEqual(reporting.normalize_report_language("auto"), "zh-CN")
 
     def test_markdown_report_lists_skipped_skill_directories_with_reason(self) -> None:
         skills_root = self.tempdir / "skills"
@@ -2046,6 +2258,9 @@ class SkillUsefulnessAuditTests(unittest.TestCase):
         self.assertNotIn("very low final score", report)
 
     def test_unknown_report_language_falls_back_to_english(self) -> None:
+        self.assertEqual(AUDIT_MODULE.normalize_report_language("zh-TW"), "en")
+        self.assertEqual(AUDIT_MODULE.normalize_report_language("zh-Hant"), "en")
+        self.assertEqual(AUDIT_MODULE.normalize_report_language("zh-SG"), "zh-CN")
         skills_root = self.tempdir / "skills"
         write_skill(skills_root, "needs-evidence", "Rewrite rough notes into a clearer summary.")
         markdown_out = self.tempdir / "report.md"
@@ -2489,6 +2704,8 @@ class SkillUsefulnessAuditTests(unittest.TestCase):
         self.assertNotIn('"hermes":', bundled)
         self.assertNotIn('"claude_code":', bundled)
         self.assertIn("## ClawHub / OpenClaw Edition", bundled)
+        self.assertIn("openclaw skills install @gongyu0918-debug/skill-usefulness-audit", bundled)
+        self.assertNotIn("openclaw skills install skill-usefulness-audit", bundled)
         self.assertNotIn("## Host Compatibility", bundled)
         self.assertNotIn("Hermes", bundled)
         self.assertNotIn("Claude Code", bundled)
@@ -2563,6 +2780,7 @@ class SkillUsefulnessAuditTests(unittest.TestCase):
         self.assertNotIn("## Host Compatibility", bundle_skill)
         self.assertNotIn("~/.hermes/skills", bundle_skill)
         self.assertNotIn("~/.claude/skills", bundle_skill)
+        self.assertIn("openclaw skills install @gongyu0918-debug/skill-usefulness-audit", bundle_skill)
         self.assertFalse((isolated_repo / "skill" / "agents").exists())
         self.assertFalse((isolated_repo / "skill" / "agents" / "openai.yaml").exists())
         bundle_text_parts = []
@@ -2638,6 +2856,8 @@ class SkillUsefulnessAuditTests(unittest.TestCase):
         self.assertIn("Do not paste raw JSON", narration_prompt)
         self.assertIn("manual-review recommendations", narration_prompt)
         self.assertIn("not for ordinary repository code review, general security audit, or human skills", bundle_skill)
+        self.assertIn("openclaw skills install @gongyu0918-debug/skill-usefulness-audit", readme)
+        self.assertNotIn("openclaw skills install skill-usefulness-audit", readme)
 
     def test_skill_trigger_boundary_prompt_matrix(self) -> None:
         source_skill = (REPO_ROOT / "codex-skill" / "SKILL.md").read_text(encoding="utf-8")

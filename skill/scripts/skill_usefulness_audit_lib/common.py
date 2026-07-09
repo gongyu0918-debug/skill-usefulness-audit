@@ -470,7 +470,10 @@ def skill_install_identities_from_file(skill_md: Path) -> list[str]:
 
 
 def extract_terms(text: str) -> set[str]:
-    raw_terms = re.findall(r"[a-z0-9][a-z0-9+.]*|[\u4e00-\u9fff]{1,}", text.lower().replace("-", " "))
+    raw_terms = re.findall(
+        r"[a-z0-9](?:[a-z0-9+]|\.(?=[a-z0-9]))*|[\u4e00-\u9fff]{1,}",
+        text.lower().replace("-", " "),
+    )
     terms = set()
     for term in raw_terms:
         if term in STOPWORDS:

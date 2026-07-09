@@ -377,8 +377,12 @@ VERDICT_ALIASES = {
 
 TEXT_FILE_SUFFIXES = {
     "",
+    ".bash",
+    ".bat",
+    ".cmd",
     ".conf",
     ".env",
+    ".fish",
     ".json",
     ".jsonl",
     ".md",
@@ -396,13 +400,18 @@ TEXT_FILE_SUFFIXES = {
     ".ini",
     ".cfg",
     ".txt",
+    ".zsh",
 }
 
 RISK_SCAN_SUFFIXES = {
     "",
+    ".bash",
+    ".bat",
     ".cfg",
+    ".cmd",
     ".conf",
     ".env",
+    ".fish",
     ".ini",
     ".json",
     ".js",
@@ -416,6 +425,7 @@ RISK_SCAN_SUFFIXES = {
     ".tsx",
     ".yaml",
     ".yml",
+    ".zsh",
 }
 
 RISK_SCAN_DIRS = {"scripts", "resources", "assets", "config", "bin", "hooks", ".github", "workflows"}
@@ -539,10 +549,17 @@ INSTALL_LIFECYCLE_SCRIPT_KEYS = {
 PRIVATE_CONTENT_PATTERNS = tuple(
     (label, re.compile(pattern, re.IGNORECASE))
     for label, pattern in (
-        ("private-key-block", r"-----BEGIN [A-Z ]{0,30}PRIVATE KEY-----[\s\S]{16,}?-----END [A-Z ]{0,30}PRIVATE KEY-----"),
+        (
+            "private-key-block",
+            r"-----BEGIN ([A-Z ]{0,30}PRIVATE KEY)-----[\s\S]{16,}?-----END \1-----",
+        ),
         (
             "credential-assignment",
-            r"\b(?:api|access|auth|refresh|session)[_-]?(?:token|key|secret)\b\s*[:=]\s*['\"]?([A-Za-z0-9_./+=-]{24,})",
+            r"\b(?:[a-z][a-z0-9]*[_-])*"
+            r"(?:api[_-]?(?:token|key|secret)|access[_-]?(?:token|key|secret)|auth[_-]?(?:token|key|secret)|"
+            r"refresh[_-]?token|session[_-]?(?:token|key|secret)|client[_-]?secret|"
+            r"secret[_-]?access[_-]?key|password|private[_-]?key)"
+            r"\b\s*[:=]\s*['\"]?([A-Za-z0-9_./+=-]{24,})",
         ),
         ("cloud-access-id", r"\bA[SK]IA[0-9A-Z]{16}\b"),
     )

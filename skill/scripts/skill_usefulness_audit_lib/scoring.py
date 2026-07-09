@@ -5,7 +5,6 @@ from .common import *
 from .risk_quality import quality_issue
 
 DOCUMENTATION_ONLY_TERMS = {
-    "about",
     "concept",
     "concepts",
     "doc",
@@ -23,13 +22,93 @@ DOCUMENTATION_ONLY_TERMS = {
     "tutorials",
 }
 
+OPERATIONAL_CAPABILITY_TERMS = {
+    "automate",
+    "call",
+    "connect",
+    "control",
+    "convert",
+    "create",
+    "deploy",
+    "download",
+    "fetch",
+    "install",
+    "manage",
+    "query",
+    "read",
+    "run",
+    "search",
+    "send",
+    "update",
+    "upload",
+    "use",
+    "write",
+}
+DOCUMENTATION_OBJECT_TERMS = {
+    "concept",
+    "concepts",
+    "doc",
+    "docs",
+    "documentation",
+    "explainer",
+    "guide",
+    "guides",
+    "note",
+    "notes",
+    "tip",
+    "tips",
+    "tutorial",
+    "tutorials",
+}
+OPERATIONAL_TERM_PATTERN = "|".join(sorted(OPERATIONAL_CAPABILITY_TERMS))
+OPERATIONAL_LEAD_PATTERN = re.compile(
+    rf"^\s*(?:please\s+)?(?P<operation>{OPERATIONAL_TERM_PATTERN})\b",
+    re.IGNORECASE,
+)
+OBJECT_PHRASE_BOUNDARY_PATTERN = re.compile(
+    r"\b(?:about|and|following|for|or|then|to|using|via|with)\b|[;,.!?]",
+    re.IGNORECASE,
+)
+DOCUMENTATION_ACTION_BOUNDARY_PATTERN = re.compile(
+    r"\b(?:about|and|following|or|then|to|using|via|with)\b|[;,.!?]",
+    re.IGNORECASE,
+)
+DOCUMENTATION_ACTION_TERMS = {"create", "read", "update", "write"}
+
 
 def has_local_tool_surface(skill: dict[str, object]) -> bool:
     return (coerce_int(skill.get("scripts_count")) or 0) > 0
 
 
+def operational_lead_targets_capability(description: str, capability_terms: set[str]) -> bool:
+    lead = OPERATIONAL_LEAD_PATTERN.search(description)
+    if not lead:
+        return False
+    operation = lead.group("operation").lower()
+    remainder = description[lead.end() :]
+    object_phrase = OBJECT_PHRASE_BOUNDARY_PATTERN.split(remainder, maxsplit=1)[0]
+    object_terms = extract_terms(object_phrase)
+    if object_terms & DOCUMENTATION_OBJECT_TERMS:
+        return False
+    if object_terms & capability_terms or operation in capability_terms:
+        return True
+    if operation not in DOCUMENTATION_ACTION_TERMS:
+        return False
+    extended_phrase = DOCUMENTATION_ACTION_BOUNDARY_PATTERN.split(remainder, maxsplit=1)[0]
+    extended_terms = extract_terms(extended_phrase)
+    if extended_terms & DOCUMENTATION_OBJECT_TERMS:
+        return False
+    return bool(extended_terms & capability_terms)
+
+
 def looks_documentation_only(skill: dict[str, object], terms: set[str]) -> bool:
-    return bool(terms & DOCUMENTATION_ONLY_TERMS) and not has_local_tool_surface(skill)
+    if not terms & DOCUMENTATION_ONLY_TERMS or has_local_tool_surface(skill):
+        return False
+    capability_terms = API_STRONG_KEYWORDS | API_SUPPORT_KEYWORDS | TOOL_KEYWORDS
+    description = str(skill.get("description", "") or "")
+    if description and operational_lead_targets_capability(description, capability_terms):
+        return False
+    return True
 
 
 def classify_skill(skill: dict[str, object]) -> str:
