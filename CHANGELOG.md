@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.12
+
+- Scan CommonMark-style fenced code blocks in `SKILL.md`, including `~~~` fences, 0-3 space indented fences, and unclosed trailing fences
+- Scan executable-risk signatures in `assets/` and `config/` script/config files instead of only root, `scripts/`, `resources/`, `bin/`, hooks, and workflow paths
+- Keep documentation-only tutorial, notes, tips, and explainer skills from being over-protected as API/tool skills solely because they mention a weak tool keyword
+- Require private-key content evidence to include a matching `END ... PRIVATE KEY` marker so header-only examples do not escalate to high risk
+
 ## 0.3.11
 
 - Make Markdown reports use installed-skill wording for risk notes instead of install-time language

@@ -4,8 +4,38 @@ from .common import *
 
 from .risk_quality import quality_issue
 
+DOCUMENTATION_ONLY_TERMS = {
+    "about",
+    "concept",
+    "concepts",
+    "doc",
+    "docs",
+    "documentation",
+    "explain",
+    "explainer",
+    "guide",
+    "guides",
+    "note",
+    "notes",
+    "tip",
+    "tips",
+    "tutorial",
+    "tutorials",
+}
+
+
+def has_local_tool_surface(skill: dict[str, object]) -> bool:
+    return (coerce_int(skill.get("scripts_count")) or 0) > 0
+
+
+def looks_documentation_only(skill: dict[str, object], terms: set[str]) -> bool:
+    return bool(terms & DOCUMENTATION_ONLY_TERMS) and not has_local_tool_surface(skill)
+
+
 def classify_skill(skill: dict[str, object]) -> str:
     terms = set(skill["terms"])
+    if looks_documentation_only(skill, terms):
+        return "general"
     if terms & API_STRONG_KEYWORDS:
         return "api"
     if len(terms & API_SUPPORT_KEYWORDS) >= 2:

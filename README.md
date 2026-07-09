@@ -180,5 +180,5 @@ python codex-skill/scripts/skill_usefulness_audit.py audit \
 
 ```bash
 python scripts/sync_bundle.py
-clawhub publish ./skill --slug skill-usefulness-audit --name "skill-usefulness-audit" --version 0.3.11 --tags latest,audit,skills,openclaw --changelog "Clarify report wording, delete reasons, and skipped-directory notes"
+clawhub publish ./skill --slug skill-usefulness-audit --name "skill-usefulness-audit" --version 0.3.12 --tags latest,audit,skills,openclaw --changelog "Fix fenced-code, risk-scan, classification, and private-key edge cases"
 ```

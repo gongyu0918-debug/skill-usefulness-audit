@@ -418,7 +418,7 @@ RISK_SCAN_SUFFIXES = {
     ".yml",
 }
 
-RISK_SCAN_DIRS = {"scripts", "resources", "bin", "hooks", ".github", "workflows"}
+RISK_SCAN_DIRS = {"scripts", "resources", "assets", "config", "bin", "hooks", ".github", "workflows"}
 
 MAX_SCAN_BYTES = 512 * 1024
 HISTORY_EVIDENCE_WEIGHT = 0.45
@@ -539,10 +539,10 @@ INSTALL_LIFECYCLE_SCRIPT_KEYS = {
 PRIVATE_CONTENT_PATTERNS = tuple(
     (label, re.compile(pattern, re.IGNORECASE))
     for label, pattern in (
-        ("private-key-block", r"-----BEGIN [A-Z ]{0,30}PRIVATE KEY-----"),
+        ("private-key-block", r"-----BEGIN [A-Z ]{0,30}PRIVATE KEY-----[\s\S]{16,}?-----END [A-Z ]{0,30}PRIVATE KEY-----"),
         (
             "credential-assignment",
-            r"\b(?:api|access|auth|refresh|session)[_-]?(?:token|key|secret)\b\s*[:=]\s*['\"]?[A-Za-z0-9_./+=-]{24,}",
+            r"\b(?:api|access|auth|refresh|session)[_-]?(?:token|key|secret)\b\s*[:=]\s*['\"]?([A-Za-z0-9_./+=-]{24,})",
         ),
         ("cloud-access-id", r"\bA[SK]IA[0-9A-Z]{16}\b"),
     )

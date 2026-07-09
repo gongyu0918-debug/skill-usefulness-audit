@@ -119,11 +119,31 @@ def install_surface_labels(path: Path, relative: str, text: str) -> set[str]:
 
 
 def fenced_code_blocks(text: str) -> list[str]:
-    return [
-        match.group(1)
-        for match in re.finditer(r"(?ms)^```[^\n]*\n(.*?)^```", text)
-        if match.group(1).strip()
-    ]
+    blocks: list[str] = []
+    lines = text.splitlines()
+    opening_pattern = re.compile(r"^ {0,3}(`{3,}|~{3,})[^\n]*$")
+    index = 0
+    while index < len(lines):
+        opening = opening_pattern.match(lines[index])
+        if not opening:
+            index += 1
+            continue
+        marker = opening.group(1)
+        marker_char = marker[0]
+        marker_length = len(marker)
+        closing_pattern = re.compile(rf"^ {{0,3}}{re.escape(marker_char) * marker_length}{re.escape(marker_char)}*\s*$")
+        content: list[str] = []
+        index += 1
+        while index < len(lines):
+            if closing_pattern.match(lines[index]):
+                break
+            content.append(lines[index])
+            index += 1
+        if content and "\n".join(content).strip():
+            blocks.append("\n".join(content))
+        if index < len(lines) and closing_pattern.match(lines[index]):
+            index += 1
+    return blocks
 
 
 def scan_risk_text(
@@ -387,6 +407,28 @@ def python_import_error_files(root: Path, files: list[Path]) -> list[str]:
     return matches
 
 
+EXAMPLE_CREDENTIAL_MARKERS = (
+    "changeme",
+    "demo",
+    "dummy",
+    "example",
+    "placeholder",
+    "redacted",
+    "sample",
+    "test",
+    "token_value",
+    "your_",
+)
+
+
+def private_content_match_is_example(label: str, match: re.Match[str]) -> bool:
+    if label != "credential-assignment":
+        return False
+    value = match.group(1) if match.lastindex else match.group(0)
+    normalized = value.lower()
+    return any(marker in normalized for marker in EXAMPLE_CREDENTIAL_MARKERS)
+
+
 def private_content_files(root: Path, files: list[Path]) -> tuple[list[str], dict[str, int]]:
     matches: list[str] = []
     labels: dict[str, int] = {}
@@ -396,7 +438,7 @@ def private_content_files(root: Path, files: list[Path]) -> tuple[list[str], dic
         text = read_text(path)
         file_matched = False
         for label, pattern in PRIVATE_CONTENT_PATTERNS:
-            if pattern.search(text):
+            if any(not private_content_match_is_example(label, match) for match in pattern.finditer(text)):
                 labels[label] = labels.get(label, 0) + 1
                 file_matched = True
         if file_matched:
