@@ -185,12 +185,12 @@ clawhub --no-input skill publish ./skill `
   --owner gongyu0918-debug `
   --slug skill-usefulness-audit `
   --name skill-usefulness-audit `
-  --version 0.3.13 `
+  --version 0.3.14 `
   --tags latest,audit,skills,openclaw `
   --topics audit,ablation,agent-skills `
   --source-repo gongyu0918-debug/skill-usefulness-audit `
   --source-commit $sha `
-  --source-ref v0.3.13 `
+  --source-ref v0.3.14 `
   --source-path skill `
-  --changelog "Fix audit classification, risk scanning, credential detection, and report context summary"
+  --changelog "Restore compatibility-wrapper state and document complete scoring contracts"
 ```

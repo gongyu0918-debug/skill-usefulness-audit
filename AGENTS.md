@@ -46,14 +46,14 @@ clawhub --no-input skill publish .\skill `
 - Report behavior: agents pass `zh-CN` or `en` from the current user invocation; `auto` also accepts `SKILL_AUDIT_REPORT_LANGUAGE` or locale hints. Markdown starts with a natural-language Skill count and approximate per-turn description token load; JSON field names and scoring remain stable.
 - Release gates: do not publish unless the release branch is only ahead of `origin/main` by this change, `git diff --check` passes, bundle sync is clean, all tests pass, and independent review finds no unresolved regression.
 
-## Post-0.3.13 External Review Follow-up
+## 0.3.14 External Review Follow-up
 
 - Review source: `skill-usefulness-audit 0.3.13 review报告.md`, assessed against GitHub `main` commit `7fa7339e538ba192a5710e48f58bacd353056a0c`.
 - Accepted: document that only fenced code in `SKILL.md` is scanned as commands; extend the rubric contract test to every emitted verdict/action; restore `risk_quality.read_text` after wrapper scans with `try/finally`.
 - Reproduced before fixing: the new rubric contract failed on undocumented values, and a patched wrapper call left `risk_quality.read_text` as a `MagicMock` after return.
 - Rejected or deferred: shortening the routing description, glob-excluding every library module, broad God-module splits, full dependency injection, one-shot `import *` removal, host-profile conversion, and a main-branch all-package gate. These lacked a product regression or had a larger cross-package/API risk than the verified issue.
 - Validation: the focused four-test set and the full 124-test suite passed; source and OpenClaw bundle self-audits remained `observe-30d`, score `3.9`, risk `none`, with expected `description-bloat`.
-- Release state: follow-up changes remain unreleased on `codex/review-0.3.13-report-followup`; `VERSION`, tag `v0.3.13`, and the published package surfaces are unchanged.
+- Release target: publish the validated follow-up as `0.3.14` from `codex/release-0.3.14`, then align GitHub `main`, tag `v0.3.14`, GitHub Release, ClawHub latest, `skillhub-0.3.14-package-filter`, and `skills-sh-0.3.14-package` to that release lineage.
 
 ## Recent 0.3.x Review Baseline
 

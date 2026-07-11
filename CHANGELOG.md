@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.14
 
 - Restore the shared `risk_quality.read_text` function after compatibility-wrapper scans so patched callers cannot leak process-wide state
 - Clarify the `SKILL.md` fenced-code risk boundary and lock all emitted verdict/action values to the scoring rubric
