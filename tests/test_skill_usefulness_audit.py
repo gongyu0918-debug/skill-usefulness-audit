@@ -2324,6 +2324,7 @@ class SkillUsefulnessAuditTests(unittest.TestCase):
         skill_dir = write_skill(skills_root, "single-read-skill", "Explain usage once.")
         (skill_dir / "scripts" / "run.py").write_text("print('ok')\n", encoding="utf-8")
         original_read_text = AUDIT_MODULE.read_text
+        original_risk_read_text = AUDIT_MODULE._risk_quality.read_text
         skill_md_reads = 0
 
         def counting_read_text(path: Path) -> str:
@@ -2336,6 +2337,13 @@ class SkillUsefulnessAuditTests(unittest.TestCase):
             AUDIT_MODULE.scan_skill(skill_dir / "SKILL.md")
 
         self.assertEqual(skill_md_reads, 1)
+        self.assertIs(AUDIT_MODULE._risk_quality.read_text, original_risk_read_text)
+
+        with mock.patch.object(AUDIT_MODULE, "read_text", side_effect=RuntimeError("read failed")):
+            with self.assertRaisesRegex(RuntimeError, "read failed"):
+                AUDIT_MODULE.scan_skill(skill_dir / "SKILL.md")
+
+        self.assertIs(AUDIT_MODULE._risk_quality.read_text, original_risk_read_text)
 
     def test_scan_risk_reads_each_script_once(self) -> None:
         skills_root = self.tempdir / "skills"
@@ -3195,9 +3203,10 @@ class SkillUsefulnessAuditTests(unittest.TestCase):
 
     def test_scoring_rubric_mentions_quality_labels_and_health_caps(self) -> None:
         labels: set[str] = set()
+        scoring_path = REPO_ROOT / "codex-skill" / "scripts" / "skill_usefulness_audit_lib" / "scoring.py"
         for path in (
             REPO_ROOT / "codex-skill" / "scripts" / "skill_usefulness_audit_lib" / "risk_quality.py",
-            REPO_ROOT / "codex-skill" / "scripts" / "skill_usefulness_audit_lib" / "scoring.py",
+            scoring_path,
         ):
             tree = ast.parse(path.read_text(encoding="utf-8"))
             for node in ast.walk(tree):
@@ -3213,7 +3222,54 @@ class SkillUsefulnessAuditTests(unittest.TestCase):
         rubric = (REPO_ROOT / "codex-skill" / "references" / "scoring-rubric.md").read_text(encoding="utf-8")
         missing = sorted(label for label in labels if f"`{label}`" not in rubric)
 
+        scoring_tree = ast.parse(scoring_path.read_text(encoding="utf-8"))
+        verdict_values: set[str] = set()
+        action_values: set[str] = set()
+
+        class OuterReturnVisitor(ast.NodeVisitor):
+            def __init__(self) -> None:
+                self.returns: list[ast.Return] = []
+
+            def visit_Return(self, node: ast.Return) -> None:
+                self.returns.append(node)
+
+            def visit_FunctionDef(self, node: ast.FunctionDef) -> None:
+                return
+
+            def visit_AsyncFunctionDef(self, node: ast.AsyncFunctionDef) -> None:
+                return
+
+            def visit_ClassDef(self, node: ast.ClassDef) -> None:
+                return
+
+            def visit_Lambda(self, node: ast.Lambda) -> None:
+                return
+
+        for node in scoring_tree.body:
+            if not isinstance(node, ast.FunctionDef) or node.name not in {"verdict", "recommend_action"}:
+                continue
+            visitor = OuterReturnVisitor()
+            for statement in node.body:
+                visitor.visit(statement)
+            for child in visitor.returns:
+                value = child.value
+                if node.name == "verdict" and isinstance(value, ast.Constant) and isinstance(value.value, str):
+                    verdict_values.add(value.value)
+                elif (
+                    node.name == "recommend_action"
+                    and isinstance(value, ast.Tuple)
+                    and value.elts
+                    and isinstance(value.elts[0], ast.Constant)
+                    and isinstance(value.elts[0].value, str)
+                ):
+                    action_values.add(value.elts[0].value)
+
+        missing_verdicts = sorted(value for value in verdict_values if f"`{value}`" not in rubric)
+        missing_actions = sorted(value for value in action_values if f"`{value}`" not in rubric)
+
         self.assertFalse(missing, f"quality labels missing from scoring-rubric.md: {missing}")
+        self.assertFalse(missing_verdicts, f"verdict values missing from scoring-rubric.md: {missing_verdicts}")
+        self.assertFalse(missing_actions, f"action values missing from scoring-rubric.md: {missing_actions}")
         for required in (
             "## Health Cap",
             "`insufficient-evidence`",
@@ -3221,6 +3277,7 @@ class SkillUsefulnessAuditTests(unittest.TestCase):
             "`missing-required-env`",
             "`private-content-artifact`",
             "promoted to `high` risk",
+            "Only fenced code blocks in `SKILL.md` are scanned; prose outside fences is not scanned as commands.",
         ):
             self.assertIn(required, rubric)
 

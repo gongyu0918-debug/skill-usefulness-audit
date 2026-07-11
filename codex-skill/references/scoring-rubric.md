@@ -246,6 +246,7 @@ Emit `community_breakdown` in JSON so users can see which registry signals contr
 ## 7. Static Risk Level
 
 Run static scans against runnable scripts and resource files.
+Only fenced code blocks in `SKILL.md` are scanned; prose outside fences is not scanned as commands.
 This is lint-style evidence only. It cannot prove a skill is safe, because indirection, dynamic imports, encoded payloads, aliases, or external downloads can evade simple pattern matching.
 
 Typical flags:
@@ -288,6 +289,8 @@ Use `final_score` for verdict bands.
 - `3.0-4.4`: merge or delete candidate
 - `0.0-2.9`: strong delete candidate
 
+Emitted verdict values: `insufficient-evidence`, `keep`, `keep-narrow`, `review`, `merge-delete`, and `delete`.
+
 ## Action Rules
 
 - `high static risk`: `quarantine-review`
@@ -298,6 +301,8 @@ Use `final_score` for verdict bands.
 - `low final score + high overlap`: `merge-delete`
 - `very low final score`: `delete`
 - `low final score + strong community prior`: `review-vs-community`
+
+Emitted action values: `keep-system`, `review-system`, `quarantine-review`, `keep-review-risk`, `keep-review-burden`, `review-burden`, `keep`, `keep-narrow`, `review-risk`, `observe-30d`, `merge-or-review`, `review-vs-community`, `review`, `merge-delete`, and `delete`.
 
 Community data shapes review order.
 Static risk level shapes manual review priority.

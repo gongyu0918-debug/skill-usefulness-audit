@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Restore the shared `risk_quality.read_text` function after compatibility-wrapper scans so patched callers cannot leak process-wide state
+- Clarify the `SKILL.md` fenced-code risk boundary and lock all emitted verdict/action values to the scoring rubric
+
 ## 0.3.13
 
 - Distinguish operation-led API/tool capabilities from documentation-only how-to wording, and trim terminal periods without breaking internal terms such as `node.js`
