@@ -1441,6 +1441,10 @@ class SkillUsefulnessAuditTests(unittest.TestCase):
             "zh-case-one": ("用浏览器自动化控制网页并填写表单。", "tool"),
             "zh-case-two": ("使用表格工具读取和修改工作簿。", "tool"),
             "zh-case-three": ("连接邮箱接口，查询并发送邮件。", "api"),
+            "zh-case-four": ("读取文档并生成摘要。", "tool"),
+            "zh-case-five": ("编辑文档并保存。", "tool"),
+            "zh-case-six": ("创建文档和幻灯片。", "tool"),
+            "zh-case-seven": ("文档转换和编辑工具。", "tool"),
             "zh-control-one": ("浏览器自动化教程，介绍如何控制网页。", "general"),
             "zh-control-two": ("读取数据库接口说明和使用指南。", "general"),
             "zh-control-three": ("创建表格处理教程和文档。", "general"),
@@ -3021,6 +3025,9 @@ class SkillUsefulnessAuditTests(unittest.TestCase):
         safe_first_run = readme.split("## Safe First Run", 1)[1].split("## Borrowed Idea Gate", 1)[0]
         self.assertNotIn("--json-out", safe_first_run)
         self.assertIn('"recent_30d_calls": 4', usage_guide)
+        self.assertIn("### Example Output", usage_guide)
+        self.assertIn("## 中文说明", usage_guide)
+        self.assertIn("这个 skill 用来审计已经安装的 agent skills", usage_guide)
         self.assertIn("baseline command", readme)
         self.assertIn("rollback condition", readme)
         self.assertIn("Borrowed idea validation", ablation_protocol)

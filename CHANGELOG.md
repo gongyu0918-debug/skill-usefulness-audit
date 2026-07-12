@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.15
 
 - Use OpenClaw `{baseDir}` paths and document the explicit `/skill` route for manual-only invocation
 - Ignore unsupported verdict-only ablation cases instead of counting them as high-impact evidence

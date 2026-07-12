@@ -64,6 +64,18 @@ Minimal usage evidence:
 
 `verdict` is only a final-score band. Use `action` and `action_advice` for decisions because risk, confidence, protected capabilities, community signals, and quality burden can make the action stricter than the score band.
 
+### Example Output
+
+| Skill | Score | Action | Why |
+| --- | ---: | --- | --- |
+| `gmail` | 9.6 | `keep` | recent use, unique API capability |
+| `frontend-skill@user` | 4.8 | `merge-or-review` | overlaps with a plugin copy |
+| `old-tone-helper` | 2.8 | `delete` | no recent use, high overlap, no ablation gain |
+| `bloated-helper` | 5.2 | `review-burden` | high activation, little impact, heavy references/assets |
+| `shell-installer` | 6.4 | `quarantine-review` | useful, but has high-risk execution patterns |
+
+The Markdown report is the default user-facing artifact. JSON output is optional and intended for raw evidence or automation. An ablation plan is written only when `--ablation-plan-out` is provided.
+
 ## Ablation
 
 The default plan starts with 3 cases, expands to 5, caps at 10, and compares against a 10-case full protocol. Only selected `general` skills should be replayed. API and tool skills stay on the protected-capability branch.
@@ -79,3 +91,9 @@ See `codex-skill/references/ablation-protocol.md` for the normalized replay cont
 - Keep history, usage, and raw JSON local unless the user explicitly approves sharing.
 - Treat static risk as review evidence, not proof of safety or maliciousness.
 - Missing environment variables describe only the current audit process.
+
+## 中文说明
+
+这个 skill 用来审计已经安装的 agent skills。它会汇总每个 skill 的使用情况、功能重复、消融收益、上下文成本、reference/assets 负担、脚本维护负担、静态风险提示和证据置信度，并给出 `keep / review / merge-delete / quarantine-review` 等人工复核建议。
+
+推荐先接入真实 usage 数据，再生成 `--ablation-plan-out`，只对候选 `general` skill 做少量 pairwise 消融。只有历史对话时也能运行，但报告会标为较低置信度。该工具不会自动删除或隔离 skill；结构扫描、风险提示和建议动作都需要人工判断。

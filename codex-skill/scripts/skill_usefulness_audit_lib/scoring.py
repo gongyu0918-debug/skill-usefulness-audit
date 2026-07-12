@@ -72,10 +72,10 @@ CJK_API_CAPABILITY_PATTERNS = (
 CJK_TOOL_CAPABILITY_PATTERNS = (
     re.compile(r"(?:控制|操作|自动化|打开|访问|浏览|填写|抓取|截图).{0,12}(?:浏览器|网页)", re.I),
     re.compile(r"(?:浏览器|网页).{0,12}(?:控制|操作|自动化|打开|访问|浏览|填写|抓取|截图)", re.I),
-    re.compile(r"(?:读取|编辑|修改|创建|分析|处理|生成).{0,12}(?:表格|工作簿|电子表格|文档|幻灯片|演示文稿|图片|图像)", re.I),
-    re.compile(r"(?:表格|工作簿|电子表格|文档|幻灯片|演示文稿|图片|图像).{0,12}(?:读取|编辑|修改|创建|分析|处理|生成)", re.I),
+    re.compile(r"(?:读取|编辑|修改|创建|分析|处理|生成|转换).{0,12}(?:表格|工作簿|电子表格|文档|幻灯片|演示文稿|图片|图像)", re.I),
+    re.compile(r"(?:表格|工作簿|电子表格|文档|幻灯片|演示文稿|图片|图像).{0,12}(?:读取|编辑|修改|创建|分析|处理|生成|转换)", re.I),
 )
-CJK_DOCUMENTATION_TERMS = re.compile(r"教程|指南|说明|文档|介绍|示例|笔记|概念")
+CJK_DOCUMENTATION_TERMS = re.compile(r"教程|指南|说明|介绍|示例|笔记|概念")
 CJK_CLAUSE_BOUNDARY = re.compile(r"[,，;；.!?。！？]")
 OBJECT_PHRASE_BOUNDARY_PATTERN = re.compile(
     r"\b(?:about|and|following|for|or|then|to|using|via|with)\b|[;,.!?]",
