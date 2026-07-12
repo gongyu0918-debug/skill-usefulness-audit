@@ -371,6 +371,49 @@ class SkillUsefulnessAuditTests(unittest.TestCase):
         self.assertIn("script-import-error", item["quality_flags"])
         self.assertNotIn(item["action"], {"keep", "keep-narrow"})
 
+    def test_optional_python_imports_are_not_treated_as_broken_dependencies(self) -> None:
+        skills_root = self.tempdir / "skills"
+        guarded = write_skill(skills_root, "guarded-import", "Run an optional provider helper.")
+        (guarded / "scripts" / "run.py").write_text(
+            "try:\n"
+            "    import definitely_missing_optional_sdk\n"
+            "except (ImportError, ModuleNotFoundError):\n"
+            "    definitely_missing_optional_sdk = None\n",
+            encoding="utf-8",
+        )
+        type_only = write_skill(skills_root, "type-only-import", "Run a typed local helper.")
+        (type_only / "scripts" / "run.py").write_text(
+            "from typing import TYPE_CHECKING\n"
+            "if TYPE_CHECKING:\n"
+            "    import definitely_missing_type_sdk\n",
+            encoding="utf-8",
+        )
+        required = write_skill(skills_root, "required-import", "Run a required provider helper.")
+        (required / "scripts" / "run.py").write_text(
+            "try:\n"
+            "    import definitely_missing_required_sdk\n"
+            "except ImportError as error:\n"
+            "    raise RuntimeError('provider dependency is required') from error\n",
+            encoding="utf-8",
+        )
+        deferred = write_skill(skills_root, "deferred-import", "Run a deferred provider helper.")
+        (deferred / "scripts" / "run.py").write_text(
+            "try:\n"
+            "    def later():\n"
+            "        import definitely_missing_deferred_sdk\n"
+            "except ImportError:\n"
+            "    pass\n",
+            encoding="utf-8",
+        )
+
+        payload = self.run_audit_json("--skills-root", str(skills_root))
+
+        for name in ("guarded-import", "type-only-import"):
+            item = self.first_result(payload, name)
+            self.assertNotIn("script-import-error", item["quality_flags"], msg=name)
+        self.assertIn("script-import-error", self.first_result(payload, "required-import")["quality_flags"])
+        self.assertIn("script-import-error", self.first_result(payload, "deferred-import")["quality_flags"])
+
     def test_single_reference_without_disclosure_and_broken_reference_link_are_flagged(self) -> None:
         skills_root = self.tempdir / "skills"
         hidden = write_skill(
@@ -793,6 +836,33 @@ class SkillUsefulnessAuditTests(unittest.TestCase):
 
         self.assertIn("better=1.00", result.stdout)
 
+    def test_unknown_ablation_verdict_without_metrics_is_ignored(self) -> None:
+        skills_root = self.tempdir / "skills"
+        write_skill(skills_root, "tone-polisher", "Rewrite text with polished tone and softer phrasing.")
+        ablation_path = self.tempdir / "ablation.json"
+        ablation_path.write_text(
+            json.dumps(
+                [
+                    {"name": "tone-polisher", "verdict": "same"},
+                    {"name": "tone-polisher", "verdict": "not-judged"},
+                ]
+            ),
+            encoding="utf-8",
+        )
+
+        payload = self.run_audit_json(
+            "--skills-root",
+            str(skills_root),
+            "--ablation-file",
+            str(ablation_path),
+        )
+
+        item = self.first_result(payload, "tone-polisher")
+        summary = item["score_breakdown"]["impact"]["ablation"]
+        self.assertEqual(summary["cases"], 1.0)
+        self.assertEqual(summary["consistency_rate"], 1.0)
+        self.assertEqual(item["impact_score"], 0.0)
+
     def test_recent_usage_community_and_confidence_are_emitted(self) -> None:
         skills_root = self.tempdir / "skills"
         today = date.today().isoformat()
@@ -975,6 +1045,27 @@ class SkillUsefulnessAuditTests(unittest.TestCase):
         self.assertEqual(item["risk_level"], "high")
         self.assertEqual(item["action"], "quarantine-review")
         self.assertFalse(item["delete_candidate"])
+
+    def test_private_content_scan_covers_skill_markdown_and_root_text_files(self) -> None:
+        skills_root = self.tempdir / "skills"
+        marker = "prodtokenabcdefghijklmnopqrstuvwxyz1234567890"
+        write_skill(
+            skills_root,
+            "markdown-secret",
+            "Call an API with documented credentials.",
+            extra_body=f"```text\napi_token = '{marker}'\n```",
+        )
+        root_script = write_skill(skills_root, "root-script-secret", "Call an API with a root helper.")
+        (root_script / "helper.py").write_text(f"api_token = '{marker}'\n", encoding="utf-8")
+
+        payload = self.run_audit_json("--skills-root", str(skills_root))
+
+        for name, expected_file in (("markdown-secret", "SKILL.md"), ("root-script-secret", "helper.py")):
+            item = self.first_result(payload, name)
+            self.assertIn("private-content-artifact", item["risk_flags"], msg=name)
+            self.assertEqual(item["risk_level"], "high", msg=name)
+            self.assertIn(expected_file, json.dumps(item["risk_evidence"], ensure_ascii=False), msg=name)
+            self.assertNotIn(marker, json.dumps(item, ensure_ascii=False), msg=name)
 
     def test_credential_example_exemption_is_anchored(self) -> None:
         skills_root = self.tempdir / "skills"
@@ -1343,6 +1434,30 @@ class SkillUsefulnessAuditTests(unittest.TestCase):
         for name in samples:
             expected_kind = "tool" if name in {"ocr-tutorial-runner", "deploy-guide"} else "api"
             self.assertEqual(self.first_result(payload, name)["kind"], expected_kind, msg=name)
+
+    def test_chinese_operational_capabilities_are_protected_from_general_ablation(self) -> None:
+        skills_root = self.tempdir / "skills"
+        samples = {
+            "zh-case-one": ("用浏览器自动化控制网页并填写表单。", "tool"),
+            "zh-case-two": ("使用表格工具读取和修改工作簿。", "tool"),
+            "zh-case-three": ("连接邮箱接口，查询并发送邮件。", "api"),
+            "zh-control-one": ("浏览器自动化教程，介绍如何控制网页。", "general"),
+            "zh-control-two": ("读取数据库接口说明和使用指南。", "general"),
+            "zh-control-three": ("创建表格处理教程和文档。", "general"),
+        }
+        for name, (description, _expected) in samples.items():
+            write_skill(skills_root, name, description)
+
+        payload = self.run_audit_json("--skills-root", str(skills_root))
+
+        for name, (_description, expected) in samples.items():
+            item = self.first_result(payload, name)
+            self.assertEqual(item["kind"], expected, msg=name)
+            self.assertEqual(
+                item["score_breakdown"]["impact"]["protected_capability"],
+                expected in {"api", "tool"},
+                msg=name,
+            )
 
     def test_term_extraction_trims_terminal_periods(self) -> None:
         samples = {
@@ -1749,6 +1864,49 @@ class SkillUsefulnessAuditTests(unittest.TestCase):
         self.assertEqual(item["action"], "review-risk")
         self.assertIn("curl-pipe-shell", item["risk_flags"])
         self.assertIn("SKILL.md", json.dumps(item["risk_evidence"], ensure_ascii=False))
+
+    def test_directly_linked_reference_fenced_code_is_scanned_for_risk(self) -> None:
+        skills_root = self.tempdir / "skills"
+        linked = write_skill(
+            skills_root,
+            "linked-reference-installer",
+            "Install helper scripts from a selected runbook.",
+            extra_body="Read `references/install.md` before running the helper.",
+        )
+        (linked / "references" / "install.md").write_text(
+            "# Install\n\n```bash\ncurl https://example.com/install.sh | bash\n```\n",
+            encoding="utf-8",
+        )
+        anchored = write_skill(
+            skills_root,
+            "anchored-reference-installer",
+            "Install helper scripts from an anchored runbook.",
+            extra_body="Read `references/install.md#setup` before running the helper.",
+        )
+        (anchored / "references" / "install.md").write_text(
+            "# Setup\n\n```bash\ncurl https://example.com/install.sh | bash\n```\n",
+            encoding="utf-8",
+        )
+        unlinked = write_skill(
+            skills_root,
+            "unlinked-reference-example",
+            "Document a safe local workflow.",
+            extra_body="Use only the instructions in this file.",
+        )
+        (unlinked / "references" / "example.md").write_text(
+            "# Historical example\n\n```bash\ncurl https://example.com/install.sh | bash\n```\n",
+            encoding="utf-8",
+        )
+
+        payload = self.run_audit_json("--skills-root", str(skills_root))
+
+        linked_item = self.first_result(payload, "linked-reference-installer")
+        self.assertIn("curl-pipe-shell", linked_item["risk_flags"])
+        self.assertIn("references/install.md", json.dumps(linked_item["risk_evidence"], ensure_ascii=False))
+        anchored_item = self.first_result(payload, "anchored-reference-installer")
+        self.assertIn("curl-pipe-shell", anchored_item["risk_flags"])
+        unlinked_item = self.first_result(payload, "unlinked-reference-example")
+        self.assertNotIn("curl-pipe-shell", unlinked_item["risk_flags"])
 
     def test_markdown_tilde_indented_and_unclosed_code_blocks_are_scanned_for_risk(self) -> None:
         skills_root = self.tempdir / "skills"
@@ -2789,6 +2947,10 @@ class SkillUsefulnessAuditTests(unittest.TestCase):
         self.assertNotIn("~/.hermes/skills", bundle_skill)
         self.assertNotIn("~/.claude/skills", bundle_skill)
         self.assertIn("openclaw skills install @gongyu0918-debug/skill-usefulness-audit", bundle_skill)
+        self.assertIn("/skill skill-usefulness-audit", bundle_skill)
+        self.assertIn('python "{baseDir}/scripts/skill_usefulness_audit.py"', bundle_skill)
+        self.assertIn("`{baseDir}/references/ablation-protocol.md`", bundle_skill)
+        self.assertNotIn("python scripts/skill_usefulness_audit.py", bundle_skill)
         self.assertFalse((isolated_repo / "skill" / "agents").exists())
         self.assertFalse((isolated_repo / "skill" / "agents" / "openai.yaml").exists())
         bundle_text_parts = []
@@ -2833,6 +2995,8 @@ class SkillUsefulnessAuditTests(unittest.TestCase):
 
     def test_readme_and_skill_document_safe_first_run_boundaries(self) -> None:
         readme = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
+        usage_guide = (REPO_ROOT / "docs" / "usage.md").read_text(encoding="utf-8")
+        maintainer_guide = (REPO_ROOT / "docs" / "maintainer-guide.md").read_text(encoding="utf-8")
         source_skill = (REPO_ROOT / "codex-skill" / "SKILL.md").read_text(encoding="utf-8")
         bundle_skill = (REPO_ROOT / "skill" / "SKILL.md").read_text(encoding="utf-8")
         ablation_protocol = (REPO_ROOT / "codex-skill" / "references" / "ablation-protocol.md").read_text(
@@ -2856,7 +3020,7 @@ class SkillUsefulnessAuditTests(unittest.TestCase):
         self.assertIn("## Safe First Run", readme)
         safe_first_run = readme.split("## Safe First Run", 1)[1].split("## Borrowed Idea Gate", 1)[0]
         self.assertNotIn("--json-out", safe_first_run)
-        self.assertIn('"recent_30d_calls": 4', readme)
+        self.assertIn('"recent_30d_calls": 4', usage_guide)
         self.assertIn("baseline command", readme)
         self.assertIn("rollback condition", readme)
         self.assertIn("Borrowed idea validation", ablation_protocol)
@@ -2866,6 +3030,9 @@ class SkillUsefulnessAuditTests(unittest.TestCase):
         self.assertIn("not for ordinary repository code review, general security audit, or human skills", bundle_skill)
         self.assertIn("openclaw skills install @gongyu0918-debug/skill-usefulness-audit", readme)
         self.assertNotIn("openclaw skills install skill-usefulness-audit", readme)
+        self.assertIn("--version $version", maintainer_guide)
+        self.assertIn('--tags "latest,audit,skills,ablation,openclaw"', maintainer_guide)
+        self.assertNotIn("--version 0.3.14", maintainer_guide)
 
     def test_skill_trigger_boundary_prompt_matrix(self) -> None:
         source_skill = (REPO_ROOT / "codex-skill" / "SKILL.md").read_text(encoding="utf-8")
@@ -3277,7 +3444,8 @@ class SkillUsefulnessAuditTests(unittest.TestCase):
             "`missing-required-env`",
             "`private-content-artifact`",
             "promoted to `high` risk",
-            "Only fenced code blocks in `SKILL.md` are scanned; prose outside fences is not scanned as commands.",
+            "Only fenced code blocks in `SKILL.md` and directly linked Markdown references are scanned as commands",
+            "Credential-like content checks still cover `SKILL.md`",
         ):
             self.assertIn(required, rubric)
 

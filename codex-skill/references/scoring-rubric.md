@@ -246,7 +246,8 @@ Emit `community_breakdown` in JSON so users can see which registry signals contr
 ## 7. Static Risk Level
 
 Run static scans against runnable scripts and resource files.
-Only fenced code blocks in `SKILL.md` are scanned; prose outside fences is not scanned as commands.
+Only fenced code blocks in `SKILL.md` and directly linked Markdown references are scanned as commands; prose outside fences and unlinked references are not command-scanned.
+Credential-like content checks still cover `SKILL.md`, scripts, assets, references, and root text files without echoing matched values.
 This is lint-style evidence only. It cannot prove a skill is safe, because indirection, dynamic imports, encoded payloads, aliases, or external downloads can evade simple pattern matching.
 
 Typical flags:

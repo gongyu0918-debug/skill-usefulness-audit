@@ -23,8 +23,8 @@ clawhub --no-input skill publish .\skill `
   --slug skill-usefulness-audit `
   --name skill-usefulness-audit `
   --version $version `
-  --tags latest,audit,skills,openclaw `
-  --topics audit,ablation,agent-skills `
+  --tags "latest,audit,skills,ablation,openclaw" `
+  --topics "audit,ablation,agent-skills" `
   --source-repo gongyu0918-debug/skill-usefulness-audit `
   --source-commit $sha `
   --source-ref $tag `
@@ -32,7 +32,7 @@ clawhub --no-input skill publish .\skill `
   --changelog "<short changelog>"
 ```
 
-- After publishing, inspect the package and confirm the latest version, moderation status, topics, all four individual tags, and local-versus-remote file hashes.
+- After publishing, inspect the package and confirm the latest version, moderation status, three individual topics, all five individual tags (`latest`, `audit`, `skills`, `ablation`, `openclaw`), and local-versus-remote file hashes.
 - Keep SkillHub packaging on `skillhub-<version>-package-filter`; merge the validated `main` release into that branch, run `scripts\sync_skillhub_bundle.py`, validate the generated `dist\skillhub\skill-usefulness-audit` directory, then publish that directory only.
 - Keep skills.sh packaging on `skills-sh-<version>-package`; merge the validated `main` release into that branch, run `scripts\sync_skills_sh_bundle.py`, and validate the `skills/` collection root locally and through the GitHub direct path.
 

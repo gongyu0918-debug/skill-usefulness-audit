@@ -120,7 +120,9 @@ def load_ablation(paths: list[Path]) -> dict[str, dict[str, float]]:
             else:
                 worse_count += 1
 
-        total = len(items)
+        total = same_count + better_count + worse_count
+        if total == 0:
+            continue
         summary[name] = {
             "cases": float(total),
             "consistency_rate": same_count / total if total else 0.0,

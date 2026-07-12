@@ -133,6 +133,7 @@ Record:
 Use `same` when the final answer, correctness, and workflow remain materially equivalent.
 Use `better` when the skill improves correctness, speed, structure, or user-fit in a way the baseline did not.
 Use `worse` when the skill adds friction, drift, or errors.
+Ignore verdict-only cases with unsupported values. A case with an unknown or missing verdict is usable only when complete skill-on and skill-off pass/score fields allow the result to be inferred.
 
 ## Early Stop Rules
 

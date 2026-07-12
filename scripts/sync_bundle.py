@@ -33,6 +33,12 @@ openclaw skills install @gongyu0918-debug/skill-usefulness-audit
 
 OpenClaw picks up installed workspace skills in the next session. For other agent hosts, use the GitHub repository instead: https://github.com/gongyu0918-debug/skill-usefulness-audit
 
+Because model invocation is disabled, invoke the installed skill explicitly from chat:
+
+```text
+/skill skill-usefulness-audit --skills-root ./skills
+```
+
 本 ClawHub 包是 OpenClaw 专用发布包。其他 agent 版本请访问 GitHub 仓库：https://github.com/gongyu0918-debug/skill-usefulness-audit
 
 """
@@ -319,8 +325,11 @@ def openclaw_body(body: str) -> str:
     )
     body = body.replace(
         "\nWhen the host exposes the skill directory, prefer an absolute script path.\nFor Claude Code, use `${CLAUDE_SKILL_DIR}/scripts/skill_usefulness_audit.py`.\n",
-        "\nWhen the host exposes the skill directory, prefer an absolute script path.\n",
+        "\nOpenClaw expands `{baseDir}` to the installed skill directory. Use it for bundled scripts and references.\n",
     )
+    body = body.replace("python scripts/skill_usefulness_audit.py", 'python "{baseDir}/scripts/skill_usefulness_audit.py"')
+    body = body.replace("`references/", "`{baseDir}/references/")
+    body = body.replace("`scripts/", "`{baseDir}/scripts/")
     return body
 
 

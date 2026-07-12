@@ -241,6 +241,7 @@ def scan_risk(
 ) -> dict[str, object]:
     hits: dict[str, dict[str, object]] = {}
     ignored_paths = set(ignored_relative_paths or set())
+    linked_reference_paths = set(referenced_paths_from_body(skill_markdown_text or ""))
     if self_relative_path is not None:
         ignored_paths.add(self_relative_path.as_posix())
     for path in root.rglob("*"):
@@ -254,6 +255,16 @@ def scan_risk(
             continue
         relative_parts = {part.lower() for part in relative_path.parts}
         if "references" in relative_parts:
+            if relative not in linked_reference_paths or path.suffix.lower() not in TEXT_FILE_SUFFIXES:
+                continue
+            try:
+                if path.stat().st_size > MAX_SCAN_BYTES:
+                    continue
+            except OSError:
+                continue
+            code_blocks = fenced_code_blocks(read_text(path))
+            if code_blocks:
+                scan_risk_text(hits, path, relative, "\n".join(code_blocks))
             continue
         if path.name == "SKILL.md":
             text = skill_markdown_text if skill_markdown_text is not None else read_text(path)
@@ -435,6 +446,31 @@ def absolute_module_available(path: Path, root: Path, module: str) -> bool:
 
 
 def python_import_error_files(root: Path, files: list[Path]) -> list[str]:
+    class SameScopeImportVisitor(ast.NodeVisitor):
+        def __init__(self) -> None:
+            self.imports: list[ast.Import | ast.ImportFrom] = []
+
+        def visit_Import(self, node: ast.Import) -> None:
+            self.imports.append(node)
+
+        def visit_ImportFrom(self, node: ast.ImportFrom) -> None:
+            self.imports.append(node)
+
+        def visit_FunctionDef(self, node: ast.FunctionDef) -> None:
+            return
+
+        def visit_AsyncFunctionDef(self, node: ast.AsyncFunctionDef) -> None:
+            return
+
+        def visit_Lambda(self, node: ast.Lambda) -> None:
+            return
+
+    def same_scope_import_ids(statements: list[ast.stmt]) -> set[int]:
+        visitor = SameScopeImportVisitor()
+        for statement in statements:
+            visitor.visit(statement)
+        return {id(node) for node in visitor.imports}
+
     matches: list[str] = []
     for path in files:
         if path.suffix.lower() != ".py" or file_size(path) > MAX_SCAN_BYTES:
@@ -443,8 +479,45 @@ def python_import_error_files(root: Path, files: list[Path]) -> list[str]:
             tree = ast.parse(read_text(path), filename=str(path))
         except SyntaxError:
             continue
+        optional_imports: set[int] = set()
+        for candidate in ast.walk(tree):
+            if isinstance(candidate, ast.If):
+                test = candidate.test
+                is_type_checking = isinstance(test, ast.Name) and test.id == "TYPE_CHECKING"
+                is_type_checking = is_type_checking or (
+                    isinstance(test, ast.Attribute)
+                    and isinstance(test.value, ast.Name)
+                    and test.value.id == "typing"
+                    and test.attr == "TYPE_CHECKING"
+                )
+                if is_type_checking:
+                    optional_imports.update(same_scope_import_ids(candidate.body))
+            elif isinstance(candidate, ast.Try):
+                catches_optional_import = any(
+                    not any(isinstance(node, ast.Raise) for statement in handler.body for node in ast.walk(statement))
+                    and (
+                        handler.type is None
+                        or (
+                            isinstance(handler.type, ast.Name)
+                            and handler.type.id in {"ImportError", "ModuleNotFoundError"}
+                        )
+                        or (
+                            isinstance(handler.type, ast.Tuple)
+                            and any(
+                                isinstance(item, ast.Name) and item.id in {"ImportError", "ModuleNotFoundError"}
+                                for item in handler.type.elts
+                            )
+                        )
+                    )
+                    for handler in candidate.handlers
+                )
+                if catches_optional_import:
+                    optional_imports.update(same_scope_import_ids(candidate.body))
+
         missing = False
         for node in ast.walk(tree):
+            if id(node) in optional_imports:
+                continue
             if isinstance(node, ast.Import):
                 for alias in node.names:
                     if not absolute_module_available(path, root, alias.name):
@@ -495,13 +568,18 @@ def private_content_match_is_example(label: str, match: re.Match[str]) -> bool:
     return any(pattern.fullmatch(value) for pattern in EXAMPLE_CREDENTIAL_PATTERNS)
 
 
-def private_content_files(root: Path, files: list[Path]) -> tuple[list[str], dict[str, int]]:
+def private_content_files(
+    root: Path,
+    files: list[Path],
+    text_overrides: dict[str, str] | None = None,
+) -> tuple[list[str], dict[str, int]]:
     matches: list[str] = []
     labels: dict[str, int] = {}
     for path in files:
         if path.suffix.lower() not in TEXT_FILE_SUFFIXES or file_size(path) > MAX_SCAN_BYTES:
             continue
-        text = read_text(path)
+        override_key = os.path.normcase(str(path.resolve()))
+        text = text_overrides[override_key] if text_overrides and override_key in text_overrides else read_text(path)
         file_matched = False
         for label, pattern in PRIVATE_CONTENT_PATTERNS:
             if any(not private_content_match_is_example(label, match) for match in pattern.finditer(text)):
@@ -515,10 +593,10 @@ def private_content_files(root: Path, files: list[Path]) -> tuple[list[str], dic
 def root_private_candidate_files(root: Path) -> list[Path]:
     matches: list[Path] = []
     for path in sorted(root.iterdir()):
-        if not path.is_file() or path.name == "SKILL.md" or is_generated_python_cache(path):
+        if not path.is_file() or is_generated_python_cache(path):
             continue
         label = relative_label(root, path)
-        if path.suffix.lower() in PRIVATE_ROOT_CONTENT_SUFFIXES or any(
+        if path.name == "SKILL.md" or path.suffix.lower() in TEXT_FILE_SUFFIXES or any(
             pattern.search(label) for pattern in PRIVATE_BUNDLE_NAME_PATTERNS
         ):
             matches.append(path)
@@ -583,10 +661,12 @@ def reference_content_pollution_files(root: Path, files: list[Path]) -> tuple[li
 
 
 def referenced_paths_from_body(body: str) -> list[str]:
-    matches = re.findall(r"(?i)(?:`|\b)(\.?/?references/[^\s`)]+)", body)
+    matches = re.findall(r"(?i)(?:`|\b)((?:\{baseDir\}/)?\.?/?references/[^\s`)]+)", body)
     output: list[str] = []
     for value in matches:
         normalized = value.strip("`'\".,;:").replace("\\", "/")
+        normalized = normalized.removeprefix("{baseDir}/")
+        normalized = normalized.split("#", 1)[0].split("?", 1)[0]
         normalized = normalized[2:] if normalized.startswith("./") else normalized
         if normalized and normalized not in output:
             output.append(normalized)
@@ -611,6 +691,7 @@ def scan_static_quality(
     script_files: list[Path],
     reference_metrics: dict[str, object],
     asset_metrics: dict[str, object],
+    skill_markdown_text: str | None = None,
 ) -> dict[str, object]:
     evidence: list[dict[str, object]] = []
     skill_units = estimate_context_units(body)
@@ -835,6 +916,11 @@ def scan_static_quality(
     private_content_paths, private_content_labels = private_content_files(
         root,
         private_candidate_files,
+        {
+            os.path.normcase(str((root / "SKILL.md").resolve())): skill_markdown_text,
+        }
+        if skill_markdown_text is not None
+        else None,
     )
     if private_content_paths:
         evidence.append(
@@ -980,7 +1066,15 @@ def scan_skill(skill_md: Path) -> dict[str, object]:
         ignored_relative_paths=ignored_relative_paths,
         skill_markdown_text=text,
     )
-    quality = scan_static_quality(root, description, body, quality_script_paths, reference_metrics, asset_metrics)
+    quality = scan_static_quality(
+        root,
+        description,
+        body,
+        quality_script_paths,
+        reference_metrics,
+        asset_metrics,
+        skill_markdown_text=text,
+    )
     risk = promote_private_content_risk(risk, quality)
     return {
         "name": name,

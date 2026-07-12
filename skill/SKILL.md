@@ -22,6 +22,12 @@ openclaw skills install @gongyu0918-debug/skill-usefulness-audit
 
 OpenClaw picks up installed workspace skills in the next session. For other agent hosts, use the GitHub repository instead: https://github.com/gongyu0918-debug/skill-usefulness-audit
 
+Because model invocation is disabled, invoke the installed skill explicitly from chat:
+
+```text
+/skill skill-usefulness-audit --skills-root ./skills
+```
+
 本 ClawHub 包是 OpenClaw 专用发布包。其他 agent 版本请访问 GitHub 仓库：https://github.com/gongyu0918-debug/skill-usefulness-audit
 
 
@@ -77,7 +83,7 @@ Examples: Excel, DOCX, PDF, browser automation, deployment, OCR, external API wr
 
 ## Ablation Rules
 
-Read `references/ablation-protocol.md` before running ablation.
+Read `{baseDir}/references/ablation-protocol.md` before running ablation.
 
 This tool does not automatically replay historical conversations.
 It creates an ablation plan and reads normalized ablation result files provided by the user.
@@ -93,7 +99,7 @@ Run the audit script after collecting evidence:
 
 ```bash
 REPORT_LANGUAGE=en  # use zh-CN when the current user invocation is Chinese
-python scripts/skill_usefulness_audit.py audit \
+python "{baseDir}/scripts/skill_usefulness_audit.py" audit \
   --skills-root ./skills \
   --usage-file ./usage.json \
   --history-file ./history.jsonl \
@@ -104,7 +110,7 @@ python scripts/skill_usefulness_audit.py audit \
   --ablation-plan-out ./skill-ablation-plan.json
 ```
 
-When the host exposes the skill directory, prefer an absolute script path.
+OpenClaw expands `{baseDir}` to the installed skill directory. Use it for bundled scripts and references.
 
 Input contracts:
 
@@ -129,7 +135,7 @@ Start the Markdown report with a short natural-language notice showing the audit
 
 For Markdown reports, match the user's invocation language when it is supported. Keep skill names, file paths, CLI flags, env vars, action codes, risk flags, and JSON field names in English. If the user language is unsupported or unclear, use English.
 
-Use `references/report-narration-prompt.md` to turn the report into a short conversational follow-up. The chat response should summarize decisions in plain language and mention the Markdown path; it should not expose the raw JSON file unless the user explicitly asked for it.
+Use `{baseDir}/references/report-narration-prompt.md` to turn the report into a short conversational follow-up. The chat response should summarize decisions in plain language and mention the Markdown path; it should not expose the raw JSON file unless the user explicitly asked for it.
 
 JSON includes `report_mode`, per-skill `score_breakdown`, `quality_penalty`, `quality_penalty_uncapped`, `quality_evidence`, `community_breakdown`, `action_advice`, and `risk_review`. It includes `ablation_plan` only when `--ablation-plan-out` is used.
 
@@ -139,8 +145,8 @@ Treat `delete`, `merge-delete`, and `quarantine-review` as manual-review recomme
 
 ## Resources
 
-- `scripts/skill_usefulness_audit.py`: compatibility wrapper for the modular audit package.
-- `scripts/skill_usefulness_audit_lib/`: collect metadata, score skills, scan static risk hints, and render Markdown reports plus optional JSON artifacts.
-- `references/report-narration-prompt.md`: concise prompt for turning the report into a user-facing conversational summary.
-- `references/scoring-rubric.md`: 10-point scoring rules, confidence logic, community prior, and action thresholds.
-- `references/ablation-protocol.md`: normalized replay method for historical conversation tests.
+- `{baseDir}/scripts/skill_usefulness_audit.py`: compatibility wrapper for the modular audit package.
+- `{baseDir}/scripts/skill_usefulness_audit_lib/`: collect metadata, score skills, scan static risk hints, and render Markdown reports plus optional JSON artifacts.
+- `{baseDir}/references/report-narration-prompt.md`: concise prompt for turning the report into a user-facing conversational summary.
+- `{baseDir}/references/scoring-rubric.md`: 10-point scoring rules, confidence logic, community prior, and action thresholds.
+- `{baseDir}/references/ablation-protocol.md`: normalized replay method for historical conversation tests.

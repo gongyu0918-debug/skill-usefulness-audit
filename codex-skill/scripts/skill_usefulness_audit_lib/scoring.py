@@ -65,6 +65,18 @@ OPERATIONAL_LEAD_PATTERN = re.compile(
     rf"^\s*(?:please\s+)?(?P<operation>{OPERATIONAL_TERM_PATTERN})\b",
     re.IGNORECASE,
 )
+CJK_API_CAPABILITY_PATTERNS = (
+    re.compile(r"(?:调用|连接|查询|搜索|发送|管理|读取|更新).{0,12}(?:api|接口|邮箱|邮件|日历|数据库|github)", re.I),
+    re.compile(r"(?:api|接口|邮箱|邮件|日历|数据库|github).{0,12}(?:调用|连接|查询|搜索|发送|管理|读取|更新)", re.I),
+)
+CJK_TOOL_CAPABILITY_PATTERNS = (
+    re.compile(r"(?:控制|操作|自动化|打开|访问|浏览|填写|抓取|截图).{0,12}(?:浏览器|网页)", re.I),
+    re.compile(r"(?:浏览器|网页).{0,12}(?:控制|操作|自动化|打开|访问|浏览|填写|抓取|截图)", re.I),
+    re.compile(r"(?:读取|编辑|修改|创建|分析|处理|生成).{0,12}(?:表格|工作簿|电子表格|文档|幻灯片|演示文稿|图片|图像)", re.I),
+    re.compile(r"(?:表格|工作簿|电子表格|文档|幻灯片|演示文稿|图片|图像).{0,12}(?:读取|编辑|修改|创建|分析|处理|生成)", re.I),
+)
+CJK_DOCUMENTATION_TERMS = re.compile(r"教程|指南|说明|文档|介绍|示例|笔记|概念")
+CJK_CLAUSE_BOUNDARY = re.compile(r"[,，;；.!?。！？]")
 OBJECT_PHRASE_BOUNDARY_PATTERN = re.compile(
     r"\b(?:about|and|following|for|or|then|to|using|via|with)\b|[;,.!?]",
     re.IGNORECASE,
@@ -111,10 +123,25 @@ def looks_documentation_only(skill: dict[str, object], terms: set[str]) -> bool:
     return True
 
 
+def looks_cjk_documentation_only(skill: dict[str, object]) -> bool:
+    if has_local_tool_surface(skill):
+        return False
+    description = str(skill.get("description", "") or "")
+    match = CJK_DOCUMENTATION_TERMS.search(description)
+    if not match:
+        return False
+    return CJK_CLAUSE_BOUNDARY.search(description[: match.start()]) is None
+
+
 def classify_skill(skill: dict[str, object]) -> str:
     terms = set(skill["terms"])
-    if looks_documentation_only(skill, terms):
+    description = str(skill.get("description", "") or "")
+    if looks_documentation_only(skill, terms) or looks_cjk_documentation_only(skill):
         return "general"
+    if any(pattern.search(description) for pattern in CJK_API_CAPABILITY_PATTERNS):
+        return "api"
+    if any(pattern.search(description) for pattern in CJK_TOOL_CAPABILITY_PATTERNS):
+        return "tool"
     if terms & API_STRONG_KEYWORDS:
         return "api"
     if len(terms & API_SUPPORT_KEYWORDS) >= 2:

@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- Use OpenClaw `{baseDir}` paths and document the explicit `/skill` route for manual-only invocation
+- Ignore unsupported verdict-only ablation cases instead of counting them as high-impact evidence
+- Scan credential-like content in `SKILL.md` and root text files, and scan fenced commands in directly linked references
+- Treat ImportError-guarded and `TYPE_CHECKING` imports as optional rather than broken dependencies
+- Protect common Chinese API/tool capability descriptions from general-skill ablation
+- Move historical review evidence under `docs/reviews/` and simplify the repository landing page
+
 ## 0.3.14
 
 - Restore the shared `risk_quality.read_text` function after compatibility-wrapper scans so patched callers cannot leak process-wide state
