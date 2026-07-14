@@ -70,6 +70,10 @@ Historical review packets live under [`docs/reviews/`](docs/reviews/). They are 
 - [Historical review evidence](docs/reviews/README.md)
 - [Changelog](CHANGELOG.md)
 
+## License
+
+The GitHub repository and `codex-skill/` multi-agent edition use the [MIT License](LICENSE). The generated `skill/` ClawHub/OpenClaw package remains under MIT-0; its license is maintained separately by the bundle sync process.
+
 ## Development Smoke
 
 ```bash

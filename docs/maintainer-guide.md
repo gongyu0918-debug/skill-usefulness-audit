@@ -13,6 +13,8 @@ python -B -m unittest discover -s tests -v
 
 The ClawHub bundle must contain only OpenClaw-facing metadata and routes. Do not move `codex-skill/`, `skill/`, `tests/`, or `scripts/sync_bundle.py`; CI and release checks use those paths.
 
+The GitHub repository and `codex-skill/` use MIT. The generated ClawHub package must keep MIT-0 from `scripts/templates/clawhub/LICENSE`; `scripts/sync_bundle.py` enforces this split on every sync.
+
 ## ClawHub Publish
 
 Publish only from the generated `skill/` directory:

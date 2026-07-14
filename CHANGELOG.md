@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- License the GitHub repository and multi-agent source under MIT while keeping the generated ClawHub/OpenClaw package under MIT-0
+
 ## 0.3.15
 
 - Use OpenClaw `{baseDir}` paths and document the explicit `/skill` route for manual-only invocation

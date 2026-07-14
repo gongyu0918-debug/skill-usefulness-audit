@@ -22,6 +22,7 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 SOURCE_DIR = REPO_ROOT / "codex-skill"
 BUNDLE_DIR = REPO_ROOT / "skill"
 VERSION_FILE = REPO_ROOT / "VERSION"
+CLAW_HUB_LICENSE_FILE = REPO_ROOT / "scripts" / "templates" / "clawhub" / "LICENSE"
 TEXT_SUFFIXES = {".json", ".md", ".py", ".txt", ".yaml", ".yml"}
 OPENCLAW_NOTICE = """## ClawHub / OpenClaw Edition
 
@@ -465,6 +466,8 @@ def assert_safe_bundle_path() -> None:
     bundle = BUNDLE_DIR.resolve()
     if not source.is_dir():
         raise RuntimeError(f"source directory does not exist: {SOURCE_DIR}")
+    if not CLAW_HUB_LICENSE_FILE.is_file():
+        raise RuntimeError(f"ClawHub MIT-0 license template does not exist: {CLAW_HUB_LICENSE_FILE}")
     if source == bundle:
         raise RuntimeError("source and bundle directories must differ")
     if bundle.parent != repo or bundle.name != "skill":
@@ -495,6 +498,7 @@ def main(argv: list[str] | None = None) -> int:
     normalize_text_tree(BUNDLE_DIR)
     apply_openclaw_script_overrides(BUNDLE_DIR)
 
+    write_text(BUNDLE_DIR / "LICENSE", read_text(CLAW_HUB_LICENSE_FILE).rstrip() + "\n")
     write_text(BUNDLE_DIR / "SKILL.md", bundle_skill)
     return 0
 

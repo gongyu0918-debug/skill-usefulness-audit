@@ -2905,11 +2905,27 @@ class SkillUsefulnessAuditTests(unittest.TestCase):
         self.assertEqual(parsed["metadata"]["openclaw"]["skillKey"], "sync-nested-key")
         self.assertEqual(parsed["metadata"]["openclaw"]["requires"]["env"], ["SYNC_NESTED_KEY"])
 
+    def test_repository_and_clawhub_license_surfaces_are_split(self) -> None:
+        repository_license = (REPO_ROOT / "LICENSE").read_text(encoding="utf-8")
+        source_license = (REPO_ROOT / "codex-skill" / "LICENSE").read_text(encoding="utf-8")
+        bundle_license = (REPO_ROOT / "skill" / "LICENSE").read_text(encoding="utf-8")
+        clawhub_template = (REPO_ROOT / "scripts" / "templates" / "clawhub" / "LICENSE").read_text(
+            encoding="utf-8"
+        )
+
+        self.assertEqual(repository_license, source_license)
+        self.assertTrue(repository_license.startswith("MIT License\n"))
+        self.assertIn("shall be included in all copies", repository_license)
+        self.assertEqual(bundle_license, clawhub_template)
+        self.assertTrue(bundle_license.startswith("MIT No Attribution\n"))
+        self.assertNotIn("shall be included in all copies", bundle_license)
+
     def test_sync_bundle_dry_run_does_not_write_bundle(self) -> None:
         isolated_repo = self.tempdir / "repo"
         shutil.copytree(REPO_ROOT / "codex-skill", isolated_repo / "codex-skill", ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
         (isolated_repo / "scripts").mkdir()
         shutil.copy2(SYNC_SCRIPT, isolated_repo / "scripts" / "sync_bundle.py")
+        shutil.copytree(REPO_ROOT / "scripts" / "templates", isolated_repo / "scripts" / "templates")
         shutil.copy2(REPO_ROOT / "VERSION", isolated_repo / "VERSION")
 
         subprocess.run(
@@ -2927,6 +2943,7 @@ class SkillUsefulnessAuditTests(unittest.TestCase):
         shutil.copytree(REPO_ROOT / "codex-skill", isolated_repo / "codex-skill", ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
         (isolated_repo / "scripts").mkdir()
         shutil.copy2(SYNC_SCRIPT, isolated_repo / "scripts" / "sync_bundle.py")
+        shutil.copytree(REPO_ROOT / "scripts" / "templates", isolated_repo / "scripts" / "templates")
         shutil.copy2(REPO_ROOT / "VERSION", isolated_repo / "VERSION")
 
         subprocess.run(
@@ -2955,6 +2972,16 @@ class SkillUsefulnessAuditTests(unittest.TestCase):
         self.assertIn('python "{baseDir}/scripts/skill_usefulness_audit.py"', bundle_skill)
         self.assertIn("`{baseDir}/references/ablation-protocol.md`", bundle_skill)
         self.assertNotIn("python scripts/skill_usefulness_audit.py", bundle_skill)
+        source_license = (isolated_repo / "codex-skill" / "LICENSE").read_text(encoding="utf-8")
+        bundle_license = (isolated_repo / "skill" / "LICENSE").read_text(encoding="utf-8")
+        self.assertTrue(source_license.startswith("MIT License\n"))
+        self.assertIn("shall be included in all copies", source_license)
+        self.assertTrue(bundle_license.startswith("MIT No Attribution\n"))
+        self.assertNotIn("shall be included in all copies", bundle_license)
+        self.assertEqual(
+            bundle_license,
+            (isolated_repo / "scripts" / "templates" / "clawhub" / "LICENSE").read_text(encoding="utf-8"),
+        )
         self.assertFalse((isolated_repo / "skill" / "agents").exists())
         self.assertFalse((isolated_repo / "skill" / "agents" / "openai.yaml").exists())
         bundle_text_parts = []
