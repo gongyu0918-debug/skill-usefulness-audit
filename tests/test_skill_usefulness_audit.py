@@ -2912,13 +2912,17 @@ class SkillUsefulnessAuditTests(unittest.TestCase):
         clawhub_template = (REPO_ROOT / "scripts" / "templates" / "clawhub" / "LICENSE").read_text(
             encoding="utf-8"
         )
+        normalized_repository_license = " ".join(repository_license.split())
+        normalized_bundle_license = " ".join(bundle_license.split())
 
         self.assertEqual(repository_license, source_license)
         self.assertTrue(repository_license.startswith("MIT License\n"))
-        self.assertIn("shall be included in all copies", repository_license)
+        self.assertIn("Copyright (c) 2026 gongyu0918-debug", normalized_repository_license)
+        self.assertIn("subject to the following conditions:", normalized_repository_license)
+        self.assertIn("shall be included in all copies", normalized_repository_license)
         self.assertEqual(bundle_license, clawhub_template)
         self.assertTrue(bundle_license.startswith("MIT No Attribution\n"))
-        self.assertNotIn("shall be included in all copies", bundle_license)
+        self.assertNotIn("shall be included in all copies", normalized_bundle_license)
 
     def test_sync_bundle_dry_run_does_not_write_bundle(self) -> None:
         isolated_repo = self.tempdir / "repo"
@@ -2974,10 +2978,13 @@ class SkillUsefulnessAuditTests(unittest.TestCase):
         self.assertNotIn("python scripts/skill_usefulness_audit.py", bundle_skill)
         source_license = (isolated_repo / "codex-skill" / "LICENSE").read_text(encoding="utf-8")
         bundle_license = (isolated_repo / "skill" / "LICENSE").read_text(encoding="utf-8")
+        normalized_source_license = " ".join(source_license.split())
+        normalized_bundle_license = " ".join(bundle_license.split())
         self.assertTrue(source_license.startswith("MIT License\n"))
-        self.assertIn("shall be included in all copies", source_license)
+        self.assertIn("subject to the following conditions:", normalized_source_license)
+        self.assertIn("shall be included in all copies", normalized_source_license)
         self.assertTrue(bundle_license.startswith("MIT No Attribution\n"))
-        self.assertNotIn("shall be included in all copies", bundle_license)
+        self.assertNotIn("shall be included in all copies", normalized_bundle_license)
         self.assertEqual(
             bundle_license,
             (isolated_repo / "scripts" / "templates" / "clawhub" / "LICENSE").read_text(encoding="utf-8"),
