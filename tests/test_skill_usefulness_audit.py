@@ -2335,6 +2335,29 @@ class SkillUsefulnessAuditTests(unittest.TestCase):
         self.assertNotIn("0 skills", summary)
         self.assertNotIn("|", summary)
 
+    def test_short_report_uses_natural_all_undecided_wording(self) -> None:
+        skills_root = self.tempdir / "skills"
+        write_skill(skills_root, "first-helper", "Summarize project notes.")
+        write_skill(skills_root, "second-helper", "Rewrite meeting notes.")
+
+        zh_summary = self.run_audit(
+            "--skills-root",
+            str(skills_root),
+            "--report-language",
+            "zh-CN",
+        ).stdout
+        en_summary = self.run_audit(
+            "--skills-root",
+            str(skills_root),
+            "--report-language",
+            "en",
+        ).stdout
+
+        self.assertIn("这些技能的使用情况目前都不清楚", zh_summary)
+        self.assertNotIn("其中2个的使用情况", zh_summary)
+        self.assertIn("Their usage remains unclear", en_summary)
+        self.assertNotIn("2 skills remain undecided", en_summary)
+
     def test_short_report_uses_removal_evidence_without_internal_codes(self) -> None:
         skills_root = self.tempdir / "skills"
         write_skill(skills_root, "tone-polisher", "Rewrite text with polished tone and softer phrasing.")

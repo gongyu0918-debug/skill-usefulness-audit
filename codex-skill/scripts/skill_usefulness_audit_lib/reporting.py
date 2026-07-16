@@ -760,15 +760,24 @@ def concise_report(
 
     if normalized_language == "zh-CN":
         headline = f"本次审计了{len(ranked)}个技能。"
-        status_parts = []
-        if used:
-            status_parts.append(f"{len(used)}个有明确使用记录")
-        if undecided:
-            status_parts.append(f"{len(undecided)}个的使用情况仍不清楚")
-        if status_parts:
-            headline += "其中" + "，".join(status_parts) + "。"
+        status_present = False
+        if used and len(used) == len(ranked):
+            headline += "这个技能有明确使用记录。" if len(ranked) == 1 else "这些技能都有明确使用记录。"
+            status_present = True
+        elif undecided and len(undecided) == len(ranked):
+            headline += "这个技能的使用情况目前还不清楚。" if len(ranked) == 1 else "这些技能的使用情况目前都不清楚。"
+            status_present = True
+        else:
+            status_parts = []
+            if used:
+                status_parts.append(f"{len(used)}个有明确使用记录")
+            if undecided:
+                status_parts.append(f"{len(undecided)}个的使用情况仍不清楚")
+            if status_parts:
+                headline += "其中" + "，".join(status_parts) + "。"
+                status_present = True
         if review:
-            connector = "同时有" if status_parts else "其中有"
+            connector = "同时有" if status_present else "其中有"
             headline += f"{connector}{len(review)}个达到重点复查条件。"
         lines = [headline]
         if used:
@@ -793,16 +802,26 @@ def concise_report(
 
     skill_word = "skill" if len(ranked) == 1 else "skills"
     headline = f"This audit reviewed {len(ranked)} {skill_word}."
-    if used:
+    status_present = False
+    if used and len(used) == len(ranked):
+        headline += " It has clear usage evidence." if len(ranked) == 1 else " All of them have clear usage evidence."
+        status_present = True
+    elif undecided and len(undecided) == len(ranked):
+        headline += " Its usage remains unclear." if len(ranked) == 1 else " Their usage remains unclear."
+        status_present = True
+    elif used:
         used_word = "skill has" if len(used) == 1 else "skills have"
         headline += f" {len(used)} {used_word} clear usage evidence."
+        status_present = True
     if undecided:
-        undecided_word = "skill remains" if len(undecided) == 1 else "skills remain"
-        headline += f" {len(undecided)} {undecided_word} undecided."
+        if len(undecided) != len(ranked):
+            undecided_word = "skill remains" if len(undecided) == 1 else "skills remain"
+            headline += f" {len(undecided)} {undecided_word} undecided."
+            status_present = True
     if review:
         review_noun = "skill" if len(review) == 1 else "skills"
         review_verb = "needs" if len(review) == 1 else "need"
-        adverb = " also" if used or undecided else ""
+        adverb = " also" if status_present else ""
         headline += f" {len(review)} {review_noun}{adverb} {review_verb} closer review."
     lines = [headline]
     if used:
