@@ -759,10 +759,18 @@ def concise_report(
     undecided = [item for item in ranked if item not in review and item not in used]
 
     if normalized_language == "zh-CN":
-        lines = [
-            f"本次审计了{len(ranked)}个技能。{len(used)}个有明确使用记录，"
-            f"{len(undecided)}个的使用情况仍不清楚；另有{len(review)}个达到重点复查条件。"
-        ]
+        headline = f"本次审计了{len(ranked)}个技能。"
+        status_parts = []
+        if used:
+            status_parts.append(f"{len(used)}个有明确使用记录")
+        if undecided:
+            status_parts.append(f"{len(undecided)}个的使用情况仍不清楚")
+        if status_parts:
+            headline += "其中" + "，".join(status_parts) + "。"
+        if review:
+            connector = "同时有" if status_parts else "其中有"
+            headline += f"{connector}{len(review)}个达到重点复查条件。"
+        lines = [headline]
         if used:
             lines.append(f"明确用上：{_concise_usage_list(used, normalized_language, limit)}。")
         if undecided:
@@ -784,13 +792,19 @@ def concise_report(
         return "\n".join(lines)
 
     skill_word = "skill" if len(ranked) == 1 else "skills"
-    used_word = "skill has" if len(used) == 1 else "skills have"
-    undecided_word = "skill remains" if len(undecided) == 1 else "skills remain"
-    review_word = "skill needs" if len(review) == 1 else "skills need"
-    lines = [
-        f"This audit reviewed {len(ranked)} {skill_word}. {len(used)} {used_word} clear usage evidence, "
-        f"while {len(undecided)} {undecided_word} undecided. {len(review)} {review_word} closer review."
-    ]
+    headline = f"This audit reviewed {len(ranked)} {skill_word}."
+    if used:
+        used_word = "skill has" if len(used) == 1 else "skills have"
+        headline += f" {len(used)} {used_word} clear usage evidence."
+    if undecided:
+        undecided_word = "skill remains" if len(undecided) == 1 else "skills remain"
+        headline += f" {len(undecided)} {undecided_word} undecided."
+    if review:
+        review_noun = "skill" if len(review) == 1 else "skills"
+        review_verb = "needs" if len(review) == 1 else "need"
+        adverb = " also" if used or undecided else ""
+        headline += f" {len(review)} {review_noun}{adverb} {review_verb} closer review."
+    lines = [headline]
     if used:
         lines.append(f"Clearly used: {_concise_usage_list(used, normalized_language, limit)}.")
     if undecided:

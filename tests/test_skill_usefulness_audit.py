@@ -2332,6 +2332,7 @@ class SkillUsefulnessAuditTests(unittest.TestCase):
         self.assertNotIn("Decision Summary", summary)
         self.assertNotIn("Score Table", summary)
         self.assertNotIn("observe-30d", summary)
+        self.assertNotIn("0 skills", summary)
         self.assertNotIn("|", summary)
 
     def test_short_report_uses_removal_evidence_without_internal_codes(self) -> None:
@@ -2376,8 +2377,8 @@ class SkillUsefulnessAuditTests(unittest.TestCase):
 
         summary = result.stdout.strip()
         self.assertIn("1个有明确使用记录", summary)
-        self.assertIn("0个的使用情况仍不清楚", summary)
-        self.assertIn("2个达到重点复查条件", summary)
+        self.assertIn("同时有2个达到重点复查条件", summary)
+        self.assertNotIn("0个", summary)
         self.assertIn("明确用上：tone-polisher（近30天使用1次）", summary)
         self.assertIn("建议复查：tone-polisher", summary)
         self.assertIn("建议复查：tone-helper", summary)
