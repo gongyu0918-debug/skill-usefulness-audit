@@ -58,7 +58,7 @@ Examples: Excel, DOCX, PDF, browser automation, deployment, OCR, external API wr
 3. Read installed `SKILL.md` files plus script/reference/asset metrics.
 4. Classify skills as `api`, `tool`, or `general`; protect `api` and `tool` skills from fake no-tool ablation.
 5. Score usage, overlap, impact, quality burden, confidence, community prior, and static risk.
-6. Render a Markdown report with conservative human-review actions.
+6. Print a short natural-language usefulness report and write the full Markdown evidence when `--markdown-out` is provided.
 7. Write a cost-efficient ablation plan only when `--ablation-plan-out` is provided.
 
 ## Ablation Rules
@@ -99,7 +99,7 @@ Input contracts:
 - `--history-file`: raw transcript export used only when direct usage counts are weak or missing. Mentions become `history_mentions` / `suspected_invocations`, not direct `calls`.
 - `--ablation-file`: normalized JSON or JSONL with skill-on versus skill-off case results.
 - `--community-file`: optional offline JSON, JSONL, CSV, or TSV registry metrics.
-- `--report-language`: Markdown display language. The agent must pass `zh-CN` when the current user invocation is Chinese and `en` when it is English. `auto` reads `SKILL_AUDIT_REPORT_LANGUAGE` or the process locale, then falls back to English when no supported hint is available.
+- `--report-language`: Short-report and Markdown-evidence language. The agent must pass `zh-CN` when the current user invocation is Chinese and `en` when it is English. `auto` reads `SKILL_AUDIT_REPORT_LANGUAGE` or the process locale, then falls back to English when no supported hint is available.
 - `--json-out`: optional raw machine-readable report. Use it only when the user asks for JSON/raw data, another tool will consume the evidence, or you need a private local artifact for verification. Do not paste raw JSON into chat unless requested.
 - `--ablation-plan-out`: optional JSON plan that estimates model cost and narrows ablation to high-value candidates.
 - `--ablation-baseline-cases`, `--ablation-initial-cases`, `--ablation-expand-cases`, `--ablation-max-cases`: optional case-count overrides for the ablation plan.
@@ -112,11 +112,15 @@ Missing env means not configured in the current audit process, not proof that th
 
 ## Output Contract
 
-Start the Markdown report with a short natural-language notice showing the audited Skill count and the approximate number of tokens their descriptions use when the host loads them every turn. Then return the Decision Summary, full score table, recommended actions, delete/merge candidates when present, missing evidence, quality burden, and risk review when relevant.
+Use one audit run for both output layers. Do not ask the user to choose a quick or full mode and do not require a second invocation.
 
-For Markdown reports, match the user's invocation language when it is supported. Keep skill names, file paths, CLI flags, env vars, action codes, risk flags, and JSON field names in English. If the user language is unsupported or unclear, use English.
+Print a short natural-language report to standard output. Lead with actual usage: which skills have direct use records, which remain undecided, and which have enough usefulness evidence to deserve closer review. Do not lead with static risk or bundle-health findings. Do not expose scores, report modes, action codes, risk flags, or Markdown tables in the short report.
 
-Use `references/report-narration-prompt.md` to turn the report into a short conversational follow-up. The chat response should summarize decisions in plain language and mention the Markdown path; it should not expose the raw JSON file unless the user explicitly asked for it.
+When `--markdown-out` is provided, write the existing detailed Markdown report as the evidence artifact in the same run. Keep its score table, action codes, missing evidence, burden, and risk notes available for verification, but do not paste the full artifact into chat unless the user asks to see it.
+
+Match the user's language. Write clean Chinese for `zh-CN` and clean English for `en`; keep only skill names and unavoidable file paths or command names unchanged. Do not mix internal English labels into Chinese prose or Chinese explanations into English prose.
+
+Use `references/report-narration-prompt.md` as the delivery contract. Copy the short report to chat verbatim, apart from making its Markdown path clickable when the host supports file links. Do not add headings, bullets, extra counts, or facts from the full evidence unless the user asks to inspect them. Do not expose raw JSON unless the user explicitly asks for it.
 
 JSON includes `report_mode`, per-skill `score_breakdown`, `quality_penalty`, `quality_penalty_uncapped`, `quality_evidence`, `community_breakdown`, `action_advice`, and `risk_review`. It includes `ablation_plan` only when `--ablation-plan-out` is used.
 

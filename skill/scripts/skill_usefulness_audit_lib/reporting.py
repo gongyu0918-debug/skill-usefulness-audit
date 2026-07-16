@@ -95,18 +95,18 @@ REPORT_TEXT = {
         "ablation_files": "Ablation files",
         "community_files": "Community files",
         "report_mode": "Report mode",
-        "recommended_actions": "Recommended actions",
+        "recommended_actions": "Skills needing follow-up",
         "delete_candidates": "Recommended delete candidates",
         "decision_summary": "Decision Summary",
-        "decision_intro": "Start with the recommendations; the evidence tables explain each one.",
+        "decision_intro": "Start with the findings; the evidence tables explain each one.",
         "useful_count": "Useful enough to keep",
         "observe_count": "Keep watching for now",
-        "review_count": "Check risk before keeping",
+        "review_count": "Needs manual review",
         "removal_count": "Possible duplicates or low-value skills",
         "install_gate_count": "Risk needs attention",
         "useful_group": "Useful enough to keep",
         "observe_group": "Keep watching for now",
-        "review_group": "Check risk before keeping",
+        "review_group": "Needs manual review",
         "removal_group": "Possible duplicates or low-value skills",
         "install_gate_group": "Risk needs attention",
         "none": "None.",
@@ -133,7 +133,7 @@ REPORT_TEXT = {
         "community_signal_breakdown": "Community Signal Breakdown",
         "quality_burden": "Maintenance Cost",
         "risk_review": "Risk Notes",
-        "recommended_actions_heading": "Recommended Actions",
+        "recommended_actions_heading": "Skills Needing Follow-Up",
         "delete_candidates_heading": "Recommended Delete Candidates",
         "missing_evidence": "Not Enough Evidence Yet",
         "not_audited_count": "Directories not audited",
@@ -147,18 +147,18 @@ REPORT_TEXT = {
         "ablation_files": "消融数据文件",
         "community_files": "社区数据文件",
         "report_mode": "报告模式",
-        "recommended_actions": "建议处理项数",
+        "recommended_actions": "需进一步判断的技能",
         "delete_candidates": "建议删除候选数",
         "decision_summary": "决策摘要",
-        "decision_intro": "先看处理建议；每条建议的理由在后面的表格里。",
+        "decision_intro": "先看判断结果；详细依据见后面的表格。",
         "useful_count": "建议保留",
         "observe_count": "建议暂时观察",
-        "review_count": "建议先排查风险",
+        "review_count": "建议人工复核",
         "removal_count": "疑似重复或低价值技能",
         "install_gate_count": "需注意存在风险",
         "useful_group": "建议保留",
         "observe_group": "建议暂时观察",
-        "review_group": "建议先排查风险",
+        "review_group": "建议人工复核",
         "removal_group": "疑似重复或低价值技能",
         "install_gate_group": "需注意存在风险",
         "none": "无。",
@@ -185,7 +185,7 @@ REPORT_TEXT = {
         "community_signal_breakdown": "社区信号拆解",
         "quality_burden": "维护负担",
         "risk_review": "风险提示",
-        "recommended_actions_heading": "处理建议",
+        "recommended_actions_heading": "需进一步判断的技能",
         "delete_candidates_heading": "建议删除的候选",
         "missing_evidence": "证据不足以支撑判断",
         "not_audited_count": "未审查目录数",
@@ -669,6 +669,148 @@ def decision_summary(ranked: list[dict[str, object]], limit: int = 5, language: 
         lines.extend(group)
         lines.append("")
     return lines[:-1]
+
+
+def _has_direct_usage(item: dict[str, object]) -> bool:
+    if str(item.get("usage_source") or "") != "usage":
+        return False
+    calls = coerce_int(item.get("calls")) or 0
+    recent_calls = coerce_int(item.get("recent_30d_calls")) or 0
+    return calls > 0 or recent_calls > 0
+
+
+def _concise_name_list(items: list[dict[str, object]], language: str, limit: int = 3) -> str:
+    names = [_item_display_name(item) for item in items[:limit]]
+    remaining = len(items) - len(names)
+    if normalize_report_language(language) == "zh-CN":
+        text = "、".join(names)
+        return f"{text}等{len(items)}个技能" if remaining > 0 else text
+    if len(names) == 2:
+        text = f"{names[0]} and {names[1]}"
+    elif len(names) > 2:
+        text = ", ".join(names[:-1]) + f", and {names[-1]}"
+    else:
+        text = names[0] if names else ""
+    return f"{text}, among {len(items)} skills" if remaining > 0 else text
+
+
+def _concise_usage_item(item: dict[str, object], language: str) -> str:
+    name = _item_display_name(item)
+    recent_calls = coerce_int(item.get("recent_30d_calls"))
+    calls = coerce_int(item.get("calls")) or 0
+    if normalize_report_language(language) == "zh-CN":
+        if recent_calls is not None and recent_calls > 0:
+            return f"{name}（近30天使用{recent_calls}次）"
+        return f"{name}（累计使用{calls}次）"
+    if recent_calls is not None and recent_calls > 0:
+        use_word = "use" if recent_calls == 1 else "uses"
+        return f"{name} ({recent_calls} {use_word} in the last 30 days)"
+    use_word = "use" if calls == 1 else "uses"
+    return f"{name} ({calls} recorded {use_word})"
+
+
+def _concise_usage_list(items: list[dict[str, object]], language: str, limit: int = 3) -> str:
+    labels = [_concise_usage_item(item, language) for item in items[:limit]]
+    remaining = len(items) - len(labels)
+    if normalize_report_language(language) == "zh-CN":
+        text = "、".join(labels)
+        return f"{text}等{len(items)}个技能" if remaining > 0 else text
+    if len(labels) == 2:
+        text = f"{labels[0]} and {labels[1]}"
+    elif len(labels) > 2:
+        text = ", ".join(labels[:-1]) + f", and {labels[-1]}"
+    else:
+        text = labels[0] if labels else ""
+    return f"{text}, among {len(items)} skills" if remaining > 0 else text
+
+
+def _concise_review_reason(item: dict[str, object], language: str) -> str:
+    normalized_language = normalize_report_language(language)
+    parts = _deletion_evidence_parts(item, normalized_language, include_score_fallback=False)
+    allowed: list[str] = []
+    for part in parts:
+        lowered = part.lower()
+        if lowered.startswith(("质量问题", "quality issues")):
+            continue
+        if normalized_language == "zh-CN" and part == "消融结果没有看到收益":
+            allowed.append("对照结果没有显示明显收益")
+            continue
+        if normalized_language == "en" and lowered == "ablation shows no clear gain":
+            allowed.append("the comparison showed no clear benefit")
+            continue
+        allowed.append(part)
+    if allowed:
+        separator = "，" if normalized_language == "zh-CN" else ", and "
+        return separator.join(allowed)
+    return "现有记录显示作用有限" if normalized_language == "zh-CN" else "the current evidence shows limited value"
+
+
+def concise_report(
+    ranked: list[dict[str, object]],
+    language: str = "en",
+    markdown_path: Path | None = None,
+    not_audited_count: int = 0,
+    limit: int = 3,
+) -> str:
+    """Render a short usefulness-focused stdout summary without internal action codes."""
+    normalized_language = normalize_report_language(language)
+    review = [item for item in ranked if bool(item.get("delete_candidate"))]
+    used = [item for item in ranked if _has_direct_usage(item)]
+    undecided = [item for item in ranked if item not in review and item not in used]
+
+    if normalized_language == "zh-CN":
+        lines = [
+            f"本次审计了{len(ranked)}个技能。{len(used)}个有明确使用记录，"
+            f"{len(undecided)}个的使用情况仍不清楚；另有{len(review)}个达到重点复查条件。"
+        ]
+        if used:
+            lines.append(f"明确用上：{_concise_usage_list(used, normalized_language, limit)}。")
+        if undecided:
+            lines.append(
+                f"暂时无法判断：{_concise_name_list(undecided, normalized_language, limit)}。"
+                "现有记录不足，暂不建议移除。"
+            )
+        for item in review[:limit]:
+            lines.append(
+                f"建议复查：{_item_display_name(item)}。{_concise_review_reason(item, normalized_language)}；"
+                "是否移除仍需人工确认。"
+            )
+        if len(review) > limit:
+            lines.append(f"另外{len(review) - limit}个复查对象见完整依据。")
+        if not_audited_count:
+            lines.append(f"另有{not_audited_count}个目录未纳入判断，原因见完整依据。")
+        if markdown_path is not None:
+            lines.append(f"完整依据已保存到：{markdown_path}。")
+        return "\n".join(lines)
+
+    skill_word = "skill" if len(ranked) == 1 else "skills"
+    used_word = "skill has" if len(used) == 1 else "skills have"
+    undecided_word = "skill remains" if len(undecided) == 1 else "skills remain"
+    review_word = "skill needs" if len(review) == 1 else "skills need"
+    lines = [
+        f"This audit reviewed {len(ranked)} {skill_word}. {len(used)} {used_word} clear usage evidence, "
+        f"while {len(undecided)} {undecided_word} undecided. {len(review)} {review_word} closer review."
+    ]
+    if used:
+        lines.append(f"Clearly used: {_concise_usage_list(used, normalized_language, limit)}.")
+    if undecided:
+        lines.append(
+            f"Undecided: {_concise_name_list(undecided, normalized_language, limit)}. "
+            "The available records are not enough to support removal."
+        )
+    for item in review[:limit]:
+        lines.append(
+            f"Review closely: {_item_display_name(item)}. {_concise_review_reason(item, normalized_language)}; "
+            "confirm the evidence before removing it."
+        )
+    if len(review) > limit:
+        lines.append(f"The full evidence lists {len(review) - limit} more skills for review.")
+    if not_audited_count:
+        directory_word = "directory was" if not_audited_count == 1 else "directories were"
+        lines.append(f"{not_audited_count} {directory_word} not included; the full evidence explains why.")
+    if markdown_path is not None:
+        lines.append(f"Full evidence: {markdown_path}.")
+    return "\n".join(lines)
 
 
 def risk_review_summary(level: str, evidence: list[dict[str, object]]) -> str:

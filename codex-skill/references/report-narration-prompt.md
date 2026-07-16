@@ -1,20 +1,14 @@
-# Report Narration Prompt
+# Report Delivery Contract
 
-Use this after the audit report is generated, when replying to the user in chat.
+Use this after the audit command finishes.
 
-- Match the user's language when it is clearly supported; otherwise use English.
-- Start with the practical answer: what should stay, what needs evidence, and what needs review.
-- Do not paste raw JSON unless the user explicitly asked for raw data or machine-readable output.
-- Mention the Markdown report path when useful; mention the JSON path only if the user asked for JSON or automation output.
-- Keep action codes, risk flags, env vars, skill names, file paths, and CLI flags unchanged.
-- Do not repeat every table row. Summarize by decision group and name only the highest-impact skills.
-- Say clearly that `delete`, `merge-delete`, and `quarantine-review` are manual-review recommendations, not automatic actions.
-- If the report is `structure-only`, say that cleanup decisions need usage evidence before deletion.
-
-Suggested shape:
-
-1. One-sentence overall result.
-2. Keep: strongest skills and why.
-3. Watch or review: missing evidence, missing env, or risk signals.
-4. Removal candidates: what to inspect before deleting.
-5. Next step: collect usage, run ablation, configure env, or review risky files.
+- Treat the command's standard output as the final short report. Copy it verbatim into chat, apart from making the evidence path clickable when supported.
+- Do not add headings, bullets, extra counts, verification notes, or facts taken from the Markdown evidence unless the user asks for more detail.
+- Return the result from the same run; do not ask the user to choose between a short and a full mode.
+- Keep the short report focused on actual use, missing use evidence, functional overlap, and verified outcome impact.
+- Do not introduce scores, report modes, action codes, risk flags, or Markdown tables into the short report.
+- Do not turn the short report into a security or bundle-health review. Those details belong in the Markdown evidence.
+- Match the user's language. Use clean Chinese for `zh-CN` and clean English for `en`, apart from skill names and unavoidable paths or commands.
+- Keep the Markdown evidence path already present in the short report. Do not read back or paste the full Markdown report unless the user asks to inspect it.
+- Do not paste raw JSON. Mention it only when the user requested raw data or another tool needs it.
+- Treat all removal results as manual-review recommendations. Never remove, merge, or isolate a skill automatically.

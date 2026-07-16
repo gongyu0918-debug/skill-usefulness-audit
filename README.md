@@ -6,7 +6,7 @@ Your agent has too many skills. This shows which ones still earn their place.
 [![Validate Bundle](https://github.com/gongyu0918-debug/skill-usefulness-audit/actions/workflows/validate-bundle.yml/badge.svg)](https://github.com/gongyu0918-debug/skill-usefulness-audit/actions/workflows/validate-bundle.yml)
 [![ClawHub](https://img.shields.io/badge/ClawHub-skill--usefulness--audit-f97316)](https://clawhub.ai/gongyu0918-debug/skills/skill-usefulness-audit)
 
-`skill-usefulness-audit` inventories installed agent skills and produces a human-reviewed cleanup report. It combines usage, overlap, ablation impact, context cost, bundle hygiene, static risk hints, confidence, and optional community signals.
+`skill-usefulness-audit` inventories installed agent skills and reports whether they are actually being used. It prints a short natural-language result and can save the full Markdown evidence with usage, overlap, ablation impact, context cost, bundle hygiene, confidence, and optional community signals.
 
 It never deletes or quarantines skills. Actions such as `delete`, `merge-delete`, and `quarantine-review` are recommendations for manual review.
 
@@ -32,7 +32,7 @@ python codex-skill/scripts/skill_usefulness_audit.py audit \
 
 Do not delete skills based only on a structure-only report. Add real `--usage-file` evidence before cleanup decisions, then use ablation only for selected `general` skills near a decision boundary.
 
-The Markdown report starts with a Decision Summary; raw JSON is not produced by this first run. Use `--report-language zh-CN` for Chinese output and `--report-language en` for English.
+This single run prints a short natural-language result and writes the detailed evidence to `skill-audit-report.md`. Raw JSON is not produced by this first run. Use `--report-language zh-CN` for Chinese output and `--report-language en` for English.
 
 ## What The Report Covers
 
@@ -49,7 +49,7 @@ Static checks are lint-style evidence, not a security proof. History and usage f
 
 Change one borrowed idea at a time. Record its source, expected benefit, baseline command, ablation command, and rollback condition. Keep the change only when the same fixture improves without making unrelated skills stricter.
 
-This tool does not automatically replay historical conversations. It creates an ablation plan and reads normalized result files that you provide. Use `codex-skill/references/report-narration-prompt.md` for the short chat follow-up. Do not paste raw JSON unless the user asks for it.
+This tool does not automatically replay historical conversations. It creates an ablation plan and reads normalized result files that you provide. The standard output is already the short chat result; do not expand it back into the full evidence report. Do not paste raw JSON unless the user asks for it.
 
 ## Repository Layout
 

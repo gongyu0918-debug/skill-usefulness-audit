@@ -3,6 +3,8 @@
 ## Unreleased
 
 - License the GitHub repository and multi-agent source under MIT while keeping the generated ClawHub/OpenClaw package under MIT-0
+- Print a concise usefulness-focused report by default while keeping the full score tables and supporting evidence in the optional Markdown artifact
+- Use neutral follow-up labels for non-keep results instead of describing every manual review as a risk check
 
 ## 0.3.15
 

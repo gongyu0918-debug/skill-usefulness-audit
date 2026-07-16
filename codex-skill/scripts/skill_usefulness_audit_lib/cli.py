@@ -638,12 +638,20 @@ def run_audit(args: argparse.Namespace) -> int:
 
     report = "\n".join(report_parts) + "\n"
 
+    markdown_path = None
     if args.markdown_out:
         markdown_path = Path(args.markdown_out).expanduser().resolve()
         markdown_path.parent.mkdir(parents=True, exist_ok=True)
         markdown_path.write_text(report, encoding="utf-8")
-    else:
-        print(report)
+
+    print(
+        concise_report(
+            ranked,
+            language=report_language,
+            markdown_path=markdown_path,
+            not_audited_count=len(not_audited),
+        )
+    )
 
     if args.json_out:
         payload = {
@@ -690,12 +698,13 @@ def build_parser() -> argparse.ArgumentParser:
     audit_parser.add_argument("--history-file", action="append", help="Transcript export used for mention fallback.")
     audit_parser.add_argument("--ablation-file", action="append", help="JSON or JSONL file with ablation cases.")
     audit_parser.add_argument("--community-file", action="append", help="Offline JSON/JSONL/CSV/TSV file with registry metrics.")
-    audit_parser.add_argument("--markdown-out", help="Write the Markdown report to this file.")
+    audit_parser.add_argument("--markdown-out", help="Write the full Markdown evidence report to this file.")
     audit_parser.add_argument(
         "--report-language",
         default="auto",
         help=(
-            "Markdown report language: auto, en, or zh-CN. Auto reads SKILL_AUDIT_REPORT_LANGUAGE or the "
+            "Summary and Markdown evidence language: auto, en, or zh-CN. Auto reads "
+            "SKILL_AUDIT_REPORT_LANGUAGE or the "
             "process locale; unsupported or unclear values fall back to English."
         ),
     )

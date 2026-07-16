@@ -29,7 +29,7 @@ python codex-skill/scripts/skill_usefulness_audit.py audit \
 | `--history-file` | text, JSON, JSONL | Transcript text used as weak mention evidence, never direct calls. |
 | `--ablation-file` | JSON, JSONL | Normalized skill-on versus skill-off cases. |
 | `--community-file` | JSON, JSONL, CSV, TSV | Ratings, installs, downloads, stars, comments, trends, and freshness. |
-| `--report-language` | `auto`, `en`, `zh-CN` | Markdown display language; JSON keys and action codes stay stable. |
+| `--report-language` | `auto`, `en`, `zh-CN` | Short-report and Markdown-evidence language; JSON keys and action codes stay stable. |
 | `--json-out` | JSON | Optional machine-readable report. Do not paste raw JSON into chat unless requested. |
 | `--ablation-plan-out` | JSON | Candidate plan with case limits and model-cost estimates. |
 
@@ -74,7 +74,7 @@ Minimal usage evidence:
 | `bloated-helper` | 5.2 | `review-burden` | high activation, little impact, heavy references/assets |
 | `shell-installer` | 6.4 | `quarantine-review` | useful, but has high-risk execution patterns |
 
-The Markdown report is the default user-facing artifact. JSON output is optional and intended for raw evidence or automation. An ablation plan is written only when `--ablation-plan-out` is provided.
+Every run prints a short natural-language usefulness report. When `--markdown-out` is provided, the same run writes the full score tables and evidence to Markdown. The short report does not expose internal action codes, report modes, risk flags, or tables. JSON output remains optional and is intended for raw evidence or automation. An ablation plan is written only when `--ablation-plan-out` is provided.
 
 ## Ablation
 
