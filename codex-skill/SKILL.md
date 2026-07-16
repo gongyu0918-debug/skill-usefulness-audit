@@ -114,7 +114,7 @@ Missing env means not configured in the current audit process, not proof that th
 
 Use one audit run for both output layers. Do not ask the user to choose a quick or full mode and do not require a second invocation.
 
-Print a short natural-language report to standard output. Lead with actual usage: which skills have direct use records, which remain undecided, and which have enough usefulness evidence to deserve closer review. Do not lead with static risk or bundle-health findings. Do not expose scores, report modes, action codes, risk flags, or Markdown tables in the short report.
+Print a short natural-language report to standard output. In its opening paragraph, state how many skills were audited and the total character count plus approximate token count of their loaded entry descriptions. Then lead with actual usage: which skills are commonly used, which remain undecided, and which have enough usefulness evidence to deserve closer review. Do not lead with static risk or bundle-health findings. Do not expose scores, report modes, action codes, risk flags, or Markdown tables in the short report.
 
 When `--markdown-out` is provided, write the existing detailed Markdown report as the evidence artifact in the same run. Keep its score table, action codes, missing evidence, burden, and risk notes available for verification, but do not paste the full artifact into chat unless the user asks to see it.
 

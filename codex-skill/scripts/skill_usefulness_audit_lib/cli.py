@@ -377,6 +377,10 @@ def run_audit(args: argparse.Namespace) -> int:
     missing = [item for item in ranked if item["missing_usage"] or item["missing_ablation"] or item["missing_community"]]
     report_mode = determine_report_mode(usage_paths, history_paths, ablation_paths, ranked)
     report_language = normalize_report_language(getattr(args, "report_language", "auto"))
+    description_characters = sum(
+        int(item["resource_metrics"].get("description_characters", 0))  # type: ignore[union-attr]
+        for item in ranked
+    )
     description_context_units = sum(
         int(item["resource_metrics"].get("description_context_units", 0))  # type: ignore[union-attr]
         for item in ranked
@@ -420,6 +424,7 @@ def run_audit(args: argparse.Namespace) -> int:
     report_parts = [
         description_load_notice(
             len(ranked),
+            description_characters,
             description_context_units,
             report_language,
         ),
@@ -650,6 +655,8 @@ def run_audit(args: argparse.Namespace) -> int:
             language=report_language,
             markdown_path=markdown_path,
             not_audited_count=len(not_audited),
+            entry_prompt_characters=description_characters,
+            entry_prompt_tokens=description_context_units,
         )
     )
 

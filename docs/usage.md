@@ -74,7 +74,7 @@ Minimal usage evidence:
 | `bloated-helper` | 5.2 | `review-burden` | high activation, little impact, heavy references/assets |
 | `shell-installer` | 6.4 | `quarantine-review` | useful, but has high-risk execution patterns |
 
-Every run prints a short natural-language usefulness report. When `--markdown-out` is provided, the same run writes the full score tables and evidence to Markdown. The short report does not expose internal action codes, report modes, risk flags, or tables. JSON output remains optional and is intended for raw evidence or automation. An ablation plan is written only when `--ablation-plan-out` is provided.
+Every run prints a short natural-language usefulness report. Its opening paragraph includes the number of audited skills and the total character count plus approximate token count of their loaded entry descriptions. When `--markdown-out` is provided, the same run writes the full score tables and evidence to Markdown. The short report does not expose internal action codes, report modes, risk flags, or tables. JSON output remains optional and is intended for raw evidence or automation. An ablation plan is written only when `--ablation-plan-out` is provided.
 
 ## Ablation
 

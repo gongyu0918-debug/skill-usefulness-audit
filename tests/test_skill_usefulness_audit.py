@@ -648,7 +648,7 @@ class SkillUsefulnessAuditTests(unittest.TestCase):
         self.assertIn("calls=0", report)
         self.assertIn("history_mentions=2", report)
         self.assertIn("Undecided: emotion-orchestrator.", result.stdout)
-        self.assertNotIn("Clearly used", result.stdout)
+        self.assertNotIn("Frequently used skills", result.stdout)
 
     def test_history_fallback_matches_separator_variants(self) -> None:
         skills_root = self.tempdir / "skills"
@@ -2227,8 +2227,19 @@ class SkillUsefulnessAuditTests(unittest.TestCase):
         )
 
         report = markdown_out.read_text(encoding="utf-8")
+        description_characters = sum(
+            len(description)
+            for description in (
+                "Summarize project notes into concise action lists.",
+                "Rewrite rough notes into a clearer summary.",
+                "Install helpers by downloading scripts.",
+            )
+        )
         self.assertTrue(report.startswith("> This audit covers 3 skills"))
-        self.assertIn("Their descriptions use about 34 tokens", report)
+        self.assertIn(
+            f"Their loaded entry prompts contain {description_characters} characters, about 34 tokens",
+            report,
+        )
         self.assertLess(report.index("> This audit covers"), report.index("# Skill Usefulness Audit"))
         self.assertIn("## Decision Summary", report)
         self.assertLess(report.index("## Decision Summary"), report.index("## Score Table"))
@@ -2275,8 +2286,19 @@ class SkillUsefulnessAuditTests(unittest.TestCase):
 
         summary = result.stdout.strip()
         report = markdown_out.read_text(encoding="utf-8")
+        description_characters = sum(
+            len(description)
+            for description in (
+                "Summarize project notes into concise action lists.",
+                "Rewrite rough notes into a clearer summary.",
+                "Install helpers by downloading scripts.",
+            )
+        )
         self.assertLessEqual(len(summary.splitlines()), 6)
         self.assertIn("本次审计了3个技能", summary)
+        self.assertIn(f"入口提示词共{description_characters}个字符，约合34个token", summary)
+        self.assertIn("常用技能：", summary)
+        self.assertNotIn("明确用上：", summary)
         self.assertIn("used-helper（近30天使用8次）", summary)
         self.assertIn("network-installer（近30天使用1次）", summary)
         self.assertIn("暂时无法判断：unknown-helper", summary)
@@ -2288,7 +2310,6 @@ class SkillUsefulnessAuditTests(unittest.TestCase):
             "quarantine-review",
             "风险",
             "评分",
-            "token",
             "description",
         ):
             self.assertNotIn(internal_term, summary)
@@ -2323,7 +2344,21 @@ class SkillUsefulnessAuditTests(unittest.TestCase):
         )
 
         summary = result.stdout.strip()
+        description_characters = sum(
+            len(description)
+            for description in (
+                "Summarize project notes into concise action lists.",
+                "Sort meeting notes into follow-up tasks.",
+                "Rewrite rough notes into a clearer summary.",
+            )
+        )
         self.assertIn("This audit reviewed 3 skills", summary)
+        self.assertIn(
+            f"The loaded skill entry prompts contain {description_characters} characters, about 34 tokens",
+            summary,
+        )
+        self.assertIn("Frequently used skills:", summary)
+        self.assertNotIn("Clearly used:", summary)
         self.assertIn("used-helper (2 uses in the last 30 days)", summary)
         self.assertIn("another-used-helper (1 use in the last 30 days)", summary)
         self.assertNotIn(", and another-used-helper", summary)
@@ -2402,7 +2437,7 @@ class SkillUsefulnessAuditTests(unittest.TestCase):
         self.assertIn("1个有明确使用记录", summary)
         self.assertIn("同时有2个达到重点复查条件", summary)
         self.assertNotIn("0个", summary)
-        self.assertIn("明确用上：tone-polisher（近30天使用1次）", summary)
+        self.assertIn("常用技能：tone-polisher（近30天使用1次）", summary)
         self.assertIn("建议复查：tone-polisher", summary)
         self.assertIn("建议复查：tone-helper", summary)
         self.assertIn("和 tone-helper 高度重叠", summary)
@@ -2455,10 +2490,13 @@ class SkillUsefulnessAuditTests(unittest.TestCase):
             str(zh_json),
         )
 
-        self.assertEqual(json.loads(en_json.read_text(encoding="utf-8")), json.loads(zh_json.read_text(encoding="utf-8")))
+        en_payload = json.loads(en_json.read_text(encoding="utf-8"))
+        zh_payload = json.loads(zh_json.read_text(encoding="utf-8"))
+        self.assertEqual(en_payload, zh_payload)
+        self.assertTrue(all(item["resource_metrics"]["description_characters"] > 0 for item in en_payload["results"]))
         report = zh_markdown.read_text(encoding="utf-8")
         self.assertTrue(report.startswith("> 本次审计纳入 3 个 Skill"))
-        self.assertIn("约占 34 个 token", report)
+        self.assertIn("个字符，约合 34 个 token", report)
         self.assertIn("# 技能有用性审计", report)
         self.assertIn("## 决策摘要", report)
         self.assertIn("先看判断结果；详细依据见后面的表格。", report)

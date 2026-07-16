@@ -1010,6 +1010,7 @@ def scan_static_quality(
         "static_quality_evidence": evidence,
         "resource_metrics": {
             "skill_context_units": skill_units,
+            "description_characters": len(description),
             "description_context_units": description_units,
             "scripts_count": len(script_files),
             "references_count": reference_count,

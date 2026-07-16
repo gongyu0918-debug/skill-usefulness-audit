@@ -388,17 +388,22 @@ def normalize_report_language(value: object) -> str:
     return "en"
 
 
-def description_load_notice(skill_count: int, context_units: int, language: str) -> str:
+def description_load_notice(
+    skill_count: int,
+    character_count: int,
+    context_units: int,
+    language: str,
+) -> str:
     if normalize_report_language(language) == "zh-CN":
         return (
-            f"> 本次审计纳入 {skill_count} 个 Skill；如果平台每轮加载这些 Skill 的 description，"
-            f"约占 {context_units} 个 token。"
+            f"> 本次审计纳入 {skill_count} 个 Skill；当前加载这些 Skill 的入口提示词共 "
+            f"{character_count} 个字符，约合 {context_units} 个 token。"
         )
     skill_label = "skill" if skill_count == 1 else "skills"
-    description_load = "Its description uses" if skill_count == 1 else "Their descriptions use"
+    prompt_label = "Its loaded entry prompt contains" if skill_count == 1 else "Their loaded entry prompts contain"
     return (
-        f"> This audit covers {skill_count} {skill_label}. {description_load} about {context_units} tokens "
-        "when loaded on every turn."
+        f"> This audit covers {skill_count} {skill_label}. {prompt_label} {character_count} characters, "
+        f"about {context_units} tokens."
     )
 
 
@@ -750,6 +755,8 @@ def concise_report(
     language: str = "en",
     markdown_path: Path | None = None,
     not_audited_count: int = 0,
+    entry_prompt_characters: int = 0,
+    entry_prompt_tokens: int = 0,
     limit: int = 3,
 ) -> str:
     """Render a short usefulness-focused stdout summary without internal action codes."""
@@ -759,7 +766,10 @@ def concise_report(
     undecided = [item for item in ranked if item not in review and item not in used]
 
     if normalized_language == "zh-CN":
-        headline = f"本次审计了{len(ranked)}个技能。"
+        headline = (
+            f"本次审计了{len(ranked)}个技能。当前加载这些技能的入口提示词共"
+            f"{entry_prompt_characters}个字符，约合{entry_prompt_tokens}个token。"
+        )
         status_present = False
         if used and len(used) == len(ranked):
             headline += "这个技能有明确使用记录。" if len(ranked) == 1 else "这些技能都有明确使用记录。"
@@ -781,7 +791,7 @@ def concise_report(
             headline += f"{connector}{len(review)}个达到重点复查条件。"
         lines = [headline]
         if used:
-            lines.append(f"明确用上：{_concise_usage_list(used, normalized_language, limit)}。")
+            lines.append(f"常用技能：{_concise_usage_list(used, normalized_language, limit)}。")
         if undecided:
             lines.append(
                 f"暂时无法判断：{_concise_name_list(undecided, normalized_language, limit)}。"
@@ -801,7 +811,11 @@ def concise_report(
         return "\n".join(lines)
 
     skill_word = "skill" if len(ranked) == 1 else "skills"
-    headline = f"This audit reviewed {len(ranked)} {skill_word}."
+    prompt_noun = "prompt contains" if len(ranked) == 1 else "prompts contain"
+    headline = (
+        f"This audit reviewed {len(ranked)} {skill_word}. The loaded skill entry {prompt_noun} "
+        f"{entry_prompt_characters} characters, about {entry_prompt_tokens} tokens."
+    )
     status_present = False
     if used and len(used) == len(ranked):
         headline += " It has clear usage evidence." if len(ranked) == 1 else " All of them have clear usage evidence."
@@ -825,7 +839,7 @@ def concise_report(
         headline += f" {len(review)} {review_noun}{adverb} {review_verb} closer review."
     lines = [headline]
     if used:
-        lines.append(f"Clearly used: {_concise_usage_list(used, normalized_language, limit)}.")
+        lines.append(f"Frequently used skills: {_concise_usage_list(used, normalized_language, limit)}.")
     if undecided:
         lines.append(
             f"Undecided: {_concise_name_list(undecided, normalized_language, limit)}. "

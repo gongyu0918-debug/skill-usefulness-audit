@@ -32,7 +32,7 @@ python codex-skill/scripts/skill_usefulness_audit.py audit \
 
 Do not delete skills based only on a structure-only report. Add real `--usage-file` evidence before cleanup decisions, then use ablation only for selected `general` skills near a decision boundary.
 
-This single run prints a short natural-language result and writes the detailed evidence to `skill-audit-report.md`. Raw JSON is not produced by this first run. Use `--report-language zh-CN` for Chinese output and `--report-language en` for English.
+This single run prints a short natural-language result and writes the detailed evidence to `skill-audit-report.md`. The opening paragraph reports the loaded skill entry descriptions in characters and approximate tokens. Raw JSON is not produced by this first run. Use `--report-language zh-CN` for Chinese output and `--report-language en` for English.
 
 ## What The Report Covers
 
