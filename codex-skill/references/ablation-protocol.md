@@ -9,7 +9,6 @@ Use this protocol for `general` skills selected by the ablation plan.
 - Sampling
 - Replay Method
 - Judge Method
-- Borrowed Idea Validation
 - Case Judgment
 - Judgment Rule
 - Early Stop Rules
@@ -24,15 +23,7 @@ High consistency between skill-on and skill-off runs means the skill adds little
 
 ## Cost-Efficient Triage
 
-Generate a plan before running replay:
-
-```bash
-python scripts/skill_usefulness_audit.py audit \
-  --skills-root ./skills \
-  --usage-file ./usage.json \
-  --json-out ./skill-audit-report.json \
-  --ablation-plan-out ./skill-ablation-plan.json
-```
+Generate a plan before replay by adding `--ablation-plan-out` to the audit command. Add `--json-out` only when machine-readable audit evidence is also needed.
 
 The plan uses local evidence first:
 
@@ -78,14 +69,6 @@ Keep these constant:
 Use a fresh thread or isolated run if the host supports it.
 Subagents are optional. They improve isolation and parallelism, but they increase total model spend when every branch runs full replay.
 
-## Borrowed Idea Validation
-
-Borrowed idea validation uses the same replay discipline as normal ablation.
-For a borrowed idea, compare the current baseline and changed version with the same input fixture.
-Use identical installed-skill fixtures, usage files, ablation files, and output fields.
-Keep the idea only when the target behavior improves or becomes clearer and unrelated skills do not receive stricter actions.
-Rollback if a non-target skill moves to `delete`, `merge-delete`, or `quarantine-review` without new risk evidence.
-
 ## Judge Method
 
 Use pairwise comparison when judging open-ended outputs:
@@ -116,14 +99,6 @@ Record:
     "without_skill": {"pass": true, "score": 0.81},
     "verdict": "better",
     "notes": "with-skill run adapted reply style and avoided a follow-up correction"
-  },
-  {
-    "skill": "tone-polisher",
-    "case_id": "case-002",
-    "with_skill": {"pass": true, "score": 0.84},
-    "without_skill": {"pass": true, "score": 0.83},
-    "verdict": "same",
-    "notes": "final answer stayed materially equivalent"
   }
 ]
 ```
@@ -158,8 +133,4 @@ The JSON field `model_cost_estimates.unit` records this as `estimated_context_un
 
 ## Reporting
 
-Feed the normalized ablation file into:
-
-```bash
-python scripts/skill_usefulness_audit.py audit --ablation-file ./ablation.json
-```
+Feed the normalized result back into the audit with `--ablation-file`.

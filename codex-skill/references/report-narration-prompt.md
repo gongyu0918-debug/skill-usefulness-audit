@@ -2,13 +2,10 @@
 
 Use this after the audit command finishes.
 
-- Treat the command's standard output as the final short report. Copy it verbatim into chat, apart from making the evidence path clickable when supported.
-- Do not add headings, bullets, extra counts, verification notes, or facts taken from the Markdown evidence unless the user asks for more detail.
-- Return the result from the same run; do not ask the user to choose between a short and a full mode.
-- Keep the short report focused on actual use, missing use evidence, functional overlap, and verified outcome impact.
-- Do not introduce scores, report modes, action codes, risk flags, or Markdown tables into the short report.
-- Do not turn the short report into a security or bundle-health review. Those details belong in the Markdown evidence.
-- Match the user's language. Use clean Chinese for `zh-CN` and clean English for `en`, apart from skill names and unavoidable paths or commands.
-- Keep the Markdown evidence path already present in the short report. Do not read back or paste the full Markdown report unless the user asks to inspect it.
-- Do not paste raw JSON. Mention it only when the user requested raw data or another tool needs it.
-- Treat all removal results as manual-review recommendations. Never remove, merge, or isolate a skill automatically.
+- Treat standard output as the final short report. Copy it verbatim into chat, apart from making the evidence path clickable when supported.
+- Do not add headings, bullets, extra counts, verification notes, or facts from the Markdown evidence unless requested.
+- Deliver both layers from the same run; do not offer separate short/full modes.
+- Keep the short report on actual use, missing use evidence, overlap, and verified outcome impact. Leave scores, internal codes, risk, bundle health, and tables in the Markdown evidence.
+- Match the user's language: clean Chinese for `zh-CN` and clean English for `en`, except for skill names and unavoidable paths or commands.
+- Do not paste raw JSON or read back the full Markdown report unless requested.
+- Treat removal results as manual-review recommendations. Never remove, merge, isolate, or disable a skill automatically.
