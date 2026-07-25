@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 0.3.17
+
+- Reduce duplicated runtime rules, maintainer-only validation residue, and repeated command examples while preserving trigger, safety, scoring, report, and package-boundary contracts
+- Split the confirmed `run_audit` and `scan_static_quality` god functions into focused internal helpers without changing CLI, JSON, Markdown, scoring, or risk behavior
+
 ## 0.3.16
 
 - License the GitHub repository and multi-agent source under MIT while keeping the generated ClawHub/OpenClaw package under MIT-0
