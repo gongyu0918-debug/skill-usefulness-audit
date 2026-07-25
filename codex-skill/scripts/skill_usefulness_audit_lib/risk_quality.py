@@ -684,27 +684,13 @@ def broken_reference_links(root: Path, body: str) -> list[str]:
     return broken
 
 
-def scan_static_quality(
-    root: Path,
+def _contract_quality_evidence(
     description: str,
     body: str,
-    script_files: list[Path],
-    reference_metrics: dict[str, object],
-    asset_metrics: dict[str, object],
-    skill_markdown_text: str | None = None,
-) -> dict[str, object]:
+    skill_units: int,
+    description_units: int,
+) -> list[dict[str, object]]:
     evidence: list[dict[str, object]] = []
-    skill_units = estimate_context_units(body)
-    description_units = estimate_context_units(description)
-    reference_count = int(reference_metrics["count"])
-    reference_units = int(reference_metrics["context_units"])
-    asset_count = int(asset_metrics["count"])
-    asset_bytes = int(asset_metrics["bytes"])
-    body_lower = body.lower()
-    reference_files = list(reference_metrics["files"])  # type: ignore[arg-type]
-    reference_profiles = dict(reference_metrics.get("text_profiles", {}))  # type: ignore[arg-type]
-    asset_files = list(asset_metrics["files"])  # type: ignore[arg-type]
-    private_candidate_files = unique_paths(script_files + asset_files + reference_files + root_private_candidate_files(root))
     non_heading_body = "\n".join(
         line.strip()
         for line in body.splitlines()
@@ -771,6 +757,20 @@ def scan_static_quality(
                 metrics={"description_context_units": description_units},
             )
         )
+    return evidence
+
+
+def _reference_quality_evidence(
+    root: Path,
+    body: str,
+    reference_metrics: dict[str, object],
+) -> list[dict[str, object]]:
+    evidence: list[dict[str, object]] = []
+    body_lower = body.lower()
+    reference_count = int(reference_metrics["count"])
+    reference_units = int(reference_metrics["context_units"])
+    reference_files = list(reference_metrics["files"])  # type: ignore[arg-type]
+    reference_profiles = dict(reference_metrics.get("text_profiles", {}))  # type: ignore[arg-type]
 
     if reference_count:
         linked_reference_count = sum(
@@ -865,6 +865,23 @@ def scan_static_quality(
                 },
             )
         )
+    return evidence
+
+
+def _bundled_resource_quality_evidence(
+    root: Path,
+    script_files: list[Path],
+    reference_files: list[Path],
+    asset_metrics: dict[str, object],
+    skill_markdown_text: str | None,
+) -> list[dict[str, object]]:
+    evidence: list[dict[str, object]] = []
+    asset_count = int(asset_metrics["count"])
+    asset_bytes = int(asset_metrics["bytes"])
+    asset_files = list(asset_metrics["files"])  # type: ignore[arg-type]
+    private_candidate_files = unique_paths(
+        script_files + asset_files + reference_files + root_private_candidate_files(root)
+    )
 
     if asset_count >= 200 or asset_bytes >= 100 * 1024 * 1024:
         evidence.append(
@@ -951,7 +968,11 @@ def scan_static_quality(
                 metrics={"matches": len(executable_assets)},
             )
         )
+    return evidence
 
+
+def _script_quality_evidence(root: Path, script_files: list[Path]) -> list[dict[str, object]]:
+    evidence: list[dict[str, object]] = []
     script_smell_files: list[str] = []
     for path in script_files:
         if path.suffix.lower() not in TEXT_FILE_SUFFIXES or file_size(path) > MAX_SCAN_BYTES:
@@ -1002,6 +1023,37 @@ def scan_static_quality(
                 metrics={"matches": len(import_error_files)},
             )
         )
+    return evidence
+
+
+def scan_static_quality(
+    root: Path,
+    description: str,
+    body: str,
+    script_files: list[Path],
+    reference_metrics: dict[str, object],
+    asset_metrics: dict[str, object],
+    skill_markdown_text: str | None = None,
+) -> dict[str, object]:
+    skill_units = estimate_context_units(body)
+    description_units = estimate_context_units(description)
+    reference_count = int(reference_metrics["count"])
+    reference_units = int(reference_metrics["context_units"])
+    asset_count = int(asset_metrics["count"])
+    asset_bytes = int(asset_metrics["bytes"])
+    reference_files = list(reference_metrics["files"])  # type: ignore[arg-type]
+    evidence = _contract_quality_evidence(description, body, skill_units, description_units)
+    evidence.extend(_reference_quality_evidence(root, body, reference_metrics))
+    evidence.extend(
+        _bundled_resource_quality_evidence(
+            root,
+            script_files,
+            reference_files,
+            asset_metrics,
+            skill_markdown_text,
+        )
+    )
+    evidence.extend(_script_quality_evidence(root, script_files))
 
     penalty = round(clamp(sum(float(item["penalty"]) for item in evidence), 0.0, 1.4), 2)
     return {
