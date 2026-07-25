@@ -3279,15 +3279,20 @@ class SkillUsefulnessAuditTests(unittest.TestCase):
             self.assertIn("does not automatically replay historical conversations", text)
             self.assertIn("History and usage files may contain sensitive conversations", text)
             self.assertIn("Missing env means not configured in the current audit process", text)
-            self.assertIn("Borrowed Idea Gate", text)
             self.assertIn("short natural-language", text)
             self.assertIn("report-language", text)
             self.assertIn("Do not paste raw JSON", text)
 
         for text in (source_skill, bundle_skill):
             self.assertIn("report-narration-prompt.md", text)
+            self.assertIn("Do not invoke it during normal tasks", text)
+            self.assertIn("Never delete, merge, quarantine, isolate, or disable skills automatically.", text)
+            self.assertIn("Do not fake no-tool ablation for `api` or `tool` skills", text)
+            self.assertIn("Use one run for both output layers", text)
+            self.assertNotIn("## Borrowed Idea Gate", text)
 
         self.assertIn("## Safe First Run", readme)
+        self.assertIn("## Borrowed Idea Gate", readme)
         safe_first_run = readme.split("## Safe First Run", 1)[1].split("## Borrowed Idea Gate", 1)[0]
         self.assertNotIn("--json-out", safe_first_run)
         self.assertIn('"recent_30d_calls": 4', usage_guide)
@@ -3296,8 +3301,9 @@ class SkillUsefulnessAuditTests(unittest.TestCase):
         self.assertIn("这个 skill 用来审计已经安装的 agent skills", usage_guide)
         self.assertIn("baseline command", readme)
         self.assertIn("rollback condition", readme)
-        self.assertIn("Borrowed idea validation", ablation_protocol)
-        self.assertIn("same input fixture", ablation_protocol)
+        self.assertIn("with_skill", ablation_protocol)
+        self.assertIn("without_skill", ablation_protocol)
+        self.assertNotIn("## Borrowed Idea Validation", ablation_protocol)
         self.assertIn("Do not paste raw JSON", narration_prompt)
         self.assertIn("manual-review recommendations", narration_prompt)
         self.assertIn("Copy it verbatim into chat", narration_prompt)
