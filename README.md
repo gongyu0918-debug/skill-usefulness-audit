@@ -5,7 +5,7 @@
 [![SkillHub](https://img.shields.io/badge/SkillHub-skill--usefulness--audit-2563eb)](https://skillhub.cn/skills/skill-usefulness-audit)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
-An installed skill should earn the context and maintenance it consumes.
+An installed skill should justify the context it uses and the maintenance it requires.
 
 Skill Usefulness Audit shows which agent skills are used, which ones overlap, and which ones may no longer be worth keeping. It starts with a short natural-language report and can save the full evidence as Markdown.
 
@@ -34,7 +34,6 @@ The `skill/` directory is the generated OpenClaw package. The multi-agent source
 
 ```bash
 python codex-skill/scripts/skill_usefulness_audit.py audit \
-  --skills-root ./skills \
   --markdown-out ./skill-audit-report.md
 ```
 

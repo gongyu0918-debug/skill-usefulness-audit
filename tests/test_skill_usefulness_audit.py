@@ -4,6 +4,7 @@ import importlib.util
 import ast
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -3297,6 +3298,8 @@ class SkillUsefulnessAuditTests(unittest.TestCase):
         self.assertIn("short natural-language report", readme)
         self.assertIn("## Output", readme)
         self.assertIn("SkillHub", readme)
+        quick_start = readme.split("## Quick start", 1)[1].split("## Output", 1)[0]
+        self.assertNotIn("--skills-root ./skills", quick_start)
         self.assertNotIn("## Development Smoke", readme)
         self.assertNotIn("## Borrowed Idea Gate", readme)
         self.assertIn('"recent_30d_calls": 4', usage_guide)
@@ -3323,21 +3326,29 @@ class SkillUsefulnessAuditTests(unittest.TestCase):
     def test_published_skill_entries_exclude_store_and_maintenance_residue(self) -> None:
         source_skill = (REPO_ROOT / "codex-skill" / "SKILL.md").read_text(encoding="utf-8")
         bundle_skill = (REPO_ROOT / "skill" / "SKILL.md").read_text(encoding="utf-8")
-        forbidden = (
+        forbidden_phrases = (
             "## ClawHub / OpenClaw Edition",
             "openclaw skills install",
             "/skill skill-usefulness-audit",
-            "clawhub skill publish",
-            "skillhub publish",
-            "python scripts/sync_bundle.py",
             "unittest discover",
             "pytest",
             "smoke test",
             "For other agent hosts, use the GitHub repository",
         )
+        forbidden_patterns = (
+            re.compile(r"\bclawhub\b[^\n]*\bpublish\b", re.IGNORECASE),
+            re.compile(r"\bskillhub\b[^\n]*\bpublish\b", re.IGNORECASE),
+            re.compile(r"\bpython\b[^\n]*\bsync_bundle\.py\b", re.IGNORECASE),
+        )
+
+        def assert_no_residue(text: str, label: object) -> None:
+            for residue in forbidden_phrases:
+                self.assertNotIn(residue, text, msg=str(label))
+            for pattern in forbidden_patterns:
+                self.assertIsNone(pattern.search(text), msg=f"{label}: {pattern.pattern}")
+
         for text in (source_skill, bundle_skill):
-            for residue in forbidden:
-                self.assertNotIn(residue, text)
+            assert_no_residue(text, "SKILL.md")
 
         for reference_root in (
             REPO_ROOT / "codex-skill" / "references",
@@ -3345,8 +3356,7 @@ class SkillUsefulnessAuditTests(unittest.TestCase):
         ):
             for path in reference_root.glob("*.md"):
                 text = path.read_text(encoding="utf-8")
-                for residue in forbidden:
-                    self.assertNotIn(residue, text, msg=str(path))
+                assert_no_residue(text, path)
 
     def test_skill_trigger_boundary_prompt_matrix(self) -> None:
         source_skill = (REPO_ROOT / "codex-skill" / "SKILL.md").read_text(encoding="utf-8")
