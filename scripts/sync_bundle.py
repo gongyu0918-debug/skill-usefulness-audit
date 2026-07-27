@@ -24,25 +24,10 @@ BUNDLE_DIR = REPO_ROOT / "skill"
 VERSION_FILE = REPO_ROOT / "VERSION"
 CLAW_HUB_LICENSE_FILE = REPO_ROOT / "scripts" / "templates" / "clawhub" / "LICENSE"
 TEXT_SUFFIXES = {".json", ".md", ".py", ".txt", ".yaml", ".yml"}
-OPENCLAW_NOTICE = """## ClawHub / OpenClaw Edition
-
-This ClawHub bundle is packaged for OpenClaw. Install it from an OpenClaw workspace with:
-
-```bash
-openclaw skills install @gongyu0918-debug/skill-usefulness-audit
-```
-
-OpenClaw picks up installed workspace skills in the next session. For other agent hosts, use the GitHub repository instead: https://github.com/gongyu0918-debug/skill-usefulness-audit
-
-Because model invocation is disabled, invoke the installed skill explicitly from chat:
-
-```text
-/skill skill-usefulness-audit --skills-root ./skills
-```
-
-本 ClawHub 包是 OpenClaw 专用发布包。其他 agent 版本请访问 GitHub 仓库：https://github.com/gongyu0918-debug/skill-usefulness-audit
-
-"""
+CLAW_HUB_DESCRIPTION = (
+    "Review your installed agent skills to see what you actually use, "
+    "what overlaps, and what may no longer be worth keeping."
+)
 
 
 def read_text(path: Path) -> str:
@@ -286,7 +271,6 @@ def parse_frontmatter(text: str) -> tuple[dict[str, object], str]:
 
 def bundle_frontmatter(source_text: str, version: str) -> str:
     source_frontmatter, body = parse_frontmatter(source_text)
-    description = " ".join(str(source_frontmatter.get("description", "") or "").split())
     homepage = github_homepage()
     metadata: dict[str, object] = {
         "openclaw": {
@@ -301,7 +285,7 @@ def bundle_frontmatter(source_text: str, version: str) -> str:
     output_frontmatter: dict[str, object] = {
         "name": "skill-usefulness-audit",
         "slug": "skill-usefulness-audit",
-        "description": description,
+        "description": CLAW_HUB_DESCRIPTION,
         "version": version,
         "tags": ["audit", "skills", "ablation", "openclaw"],
         "user-invocable": True,
@@ -315,7 +299,7 @@ def bundle_frontmatter(source_text: str, version: str) -> str:
             openclaw_metadata["homepage"] = homepage
     output_frontmatter["metadata"] = metadata
     rendered = safe_dump_frontmatter(output_frontmatter)
-    return "---\n" + rendered + "---\n" + inject_openclaw_notice(openclaw_body(body))
+    return "---\n" + rendered + "---\n" + openclaw_body(body)
 
 
 def openclaw_body(body: str) -> str:
@@ -425,15 +409,6 @@ def apply_openclaw_script_overrides(bundle_dir: Path) -> None:
         risk_quality_path,
     )
     write_text(risk_quality_path, risk_quality_text)
-
-
-def inject_openclaw_notice(body: str) -> str:
-    if "## ClawHub / OpenClaw Edition" in body:
-        return body
-    lines = body.splitlines(keepends=True)
-    if lines and lines[0].startswith("# "):
-        return lines[0] + "\n" + OPENCLAW_NOTICE + "".join(lines[1:])
-    return OPENCLAW_NOTICE + body
 
 
 def github_homepage() -> str | None:

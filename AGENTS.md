@@ -5,6 +5,8 @@
 - License the GitHub repository and `codex-skill/` multi-agent edition under MIT. Keep the generated ClawHub/OpenClaw package in `skill/` under MIT-0 using `scripts/templates/clawhub/LICENSE`; do not let bundle sync overwrite this split.
 - Keep the GitHub repository as the full multi-agent edition. The root README and `codex-skill/` may document Codex, OpenClaw, Hermes, Claude Code, and other host-specific metadata when supported.
 - Keep the ClawHub bundle in `skill/` as the OpenClaw-only edition. Do not include Hermes, Claude Code, Codex install routes, host-compatibility sections, or other-agent metadata in the ClawHub package.
+- Keep runtime `SKILL.md` files free of store copy, install and publish commands, release checks, test commands, cross-host redirects, and packaging disclaimers. Put public purpose and install routes in `README.md`; keep maintenance and release procedures in this file or `docs/maintainer-guide.md`.
+- Keep the GitHub README concise, user-facing, and English. Keep the SkillHub.cn entry body and description in natural Chinese; leaf references may remain English.
 - Do not remove the skill's usage instructions, bilingual explanation, scoring notes, or user-facing description copy just to make the ClawHub package shorter. Only remove or rewrite other-agent entry points from the ClawHub bundle.
 - Avoid adding literal destructive-command rule lists to the bundled references or OpenClaw package when the same goal can be handled with lighter structural checks. This reduces unnecessary platform moderation risk.
 

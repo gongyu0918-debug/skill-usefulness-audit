@@ -3075,7 +3075,7 @@ class SkillUsefulnessAuditTests(unittest.TestCase):
 
         bundled = SYNC_MODULE.bundle_frontmatter(source_text, "0.2.6")
 
-        self.assertIn("description: Audit installed skills.", bundled)
+        self.assertIn(f"description: {SYNC_MODULE.CLAW_HUB_DESCRIPTION}", bundled)
         self.assertIn("version: 0.2.6", bundled)
         self.assertIn("# skill-usefulness-audit", bundled)
 
@@ -3094,7 +3094,8 @@ class SkillUsefulnessAuditTests(unittest.TestCase):
 
         bundled = SYNC_MODULE.bundle_frontmatter(source_text, "0.2.8")
 
-        self.assertIn("Audit installed skills: usage, overlap, and risk. Keep review conservative.", bundled)
+        self.assertIn(f"description: {SYNC_MODULE.CLAW_HUB_DESCRIPTION}", bundled)
+        self.assertNotIn("Audit installed skills: usage, overlap, and risk. Keep review conservative.", bundled)
         self.assertIn("version: 0.2.8", bundled)
         self.assertIn('tags: ["audit","skills","ablation","openclaw"]', bundled)
         self.assertIn("user-invocable: true", bundled)
@@ -3103,8 +3104,8 @@ class SkillUsefulnessAuditTests(unittest.TestCase):
         self.assertIn('metadata: {"openclaw":', bundled)
         self.assertNotIn('"hermes":', bundled)
         self.assertNotIn('"claude_code":', bundled)
-        self.assertIn("## ClawHub / OpenClaw Edition", bundled)
-        self.assertIn("openclaw skills install @gongyu0918-debug/skill-usefulness-audit", bundled)
+        self.assertNotIn("## ClawHub / OpenClaw Edition", bundled)
+        self.assertNotIn("openclaw skills install", bundled)
         self.assertNotIn("openclaw skills install skill-usefulness-audit", bundled)
         self.assertNotIn("## Host Compatibility", bundled)
         self.assertNotIn("Hermes", bundled)
@@ -3193,7 +3194,7 @@ class SkillUsefulnessAuditTests(unittest.TestCase):
         bundle_script = (isolated_repo / "skill" / "scripts" / "skill_usefulness_audit.py").read_text(encoding="utf-8")
         self.assertIn("slug: skill-usefulness-audit", bundle_skill)
         self.assertIn(f"version: {CURRENT_VERSION}", bundle_skill)
-        self.assertIn("Audit or inventory installed agent-skill packages for cleanup", bundle_skill)
+        self.assertIn(SYNC_MODULE.CLAW_HUB_DESCRIPTION, bundle_skill)
         self.assertIn('"requires":{"bins":["python"]}', bundle_skill)
         self.assertNotIn('"requires_toolsets":["terminal"]', bundle_skill)
         self.assertNotIn("Hermes", bundle_skill)
@@ -3201,8 +3202,8 @@ class SkillUsefulnessAuditTests(unittest.TestCase):
         self.assertNotIn("## Host Compatibility", bundle_skill)
         self.assertNotIn("~/.hermes/skills", bundle_skill)
         self.assertNotIn("~/.claude/skills", bundle_skill)
-        self.assertIn("openclaw skills install @gongyu0918-debug/skill-usefulness-audit", bundle_skill)
-        self.assertIn("/skill skill-usefulness-audit", bundle_skill)
+        self.assertNotIn("openclaw skills install", bundle_skill)
+        self.assertNotIn("/skill skill-usefulness-audit", bundle_skill)
         self.assertIn('python "{baseDir}/scripts/skill_usefulness_audit.py"', bundle_skill)
         self.assertIn("`{baseDir}/references/ablation-protocol.md`", bundle_skill)
         self.assertNotIn("python scripts/skill_usefulness_audit.py", bundle_skill)
@@ -3274,7 +3275,7 @@ class SkillUsefulnessAuditTests(unittest.TestCase):
             encoding="utf-8"
         )
 
-        for text in (readme, source_skill, bundle_skill):
+        for text in (source_skill, bundle_skill):
             self.assertIn("Do not delete skills based only on a structure-only report.", text)
             self.assertIn("does not automatically replay historical conversations", text)
             self.assertIn("History and usage files may contain sensitive conversations", text)
@@ -3282,6 +3283,7 @@ class SkillUsefulnessAuditTests(unittest.TestCase):
             self.assertIn("short natural-language", text)
             self.assertIn("report-language", text)
             self.assertIn("Do not paste raw JSON", text)
+            self.assertEqual(text.count("Do not delete skills based only on a structure-only report."), 1)
 
         for text in (source_skill, bundle_skill):
             self.assertIn("report-narration-prompt.md", text)
@@ -3291,16 +3293,16 @@ class SkillUsefulnessAuditTests(unittest.TestCase):
             self.assertIn("Use one run for both output layers", text)
             self.assertNotIn("## Borrowed Idea Gate", text)
 
-        self.assertIn("## Safe First Run", readme)
-        self.assertIn("## Borrowed Idea Gate", readme)
-        safe_first_run = readme.split("## Safe First Run", 1)[1].split("## Borrowed Idea Gate", 1)[0]
-        self.assertNotIn("--json-out", safe_first_run)
+        self.assertIn("## Quick start", readme)
+        self.assertIn("short natural-language report", readme)
+        self.assertIn("## Output", readme)
+        self.assertIn("SkillHub", readme)
+        self.assertNotIn("## Development Smoke", readme)
+        self.assertNotIn("## Borrowed Idea Gate", readme)
         self.assertIn('"recent_30d_calls": 4', usage_guide)
         self.assertIn("### Example Output", usage_guide)
         self.assertIn("## 中文说明", usage_guide)
         self.assertIn("这个 skill 用来审计已经安装的 agent skills", usage_guide)
-        self.assertIn("baseline command", readme)
-        self.assertIn("rollback condition", readme)
         self.assertIn("with_skill", ablation_protocol)
         self.assertIn("without_skill", ablation_protocol)
         self.assertNotIn("## Borrowed Idea Validation", ablation_protocol)
@@ -3308,23 +3310,57 @@ class SkillUsefulnessAuditTests(unittest.TestCase):
         self.assertIn("manual-review recommendations", narration_prompt)
         self.assertIn("Copy it verbatim into chat", narration_prompt)
         self.assertIn("Do not add headings, bullets, extra counts", narration_prompt)
-        self.assertIn("not for ordinary repository code review, general security audit, or human skills", bundle_skill)
+        self.assertIn(
+            "ordinary repository/source-code review, general security audit, or employee/human skill assessment",
+            bundle_skill,
+        )
         self.assertIn("openclaw skills install @gongyu0918-debug/skill-usefulness-audit", readme)
         self.assertNotIn("openclaw skills install skill-usefulness-audit", readme)
         self.assertIn("--version $version", maintainer_guide)
         self.assertIn('--tags "latest,audit,skills,ablation,openclaw"', maintainer_guide)
         self.assertNotIn("--version 0.3.14", maintainer_guide)
 
+    def test_published_skill_entries_exclude_store_and_maintenance_residue(self) -> None:
+        source_skill = (REPO_ROOT / "codex-skill" / "SKILL.md").read_text(encoding="utf-8")
+        bundle_skill = (REPO_ROOT / "skill" / "SKILL.md").read_text(encoding="utf-8")
+        forbidden = (
+            "## ClawHub / OpenClaw Edition",
+            "openclaw skills install",
+            "/skill skill-usefulness-audit",
+            "clawhub skill publish",
+            "skillhub publish",
+            "python scripts/sync_bundle.py",
+            "unittest discover",
+            "pytest",
+            "smoke test",
+            "For other agent hosts, use the GitHub repository",
+        )
+        for text in (source_skill, bundle_skill):
+            for residue in forbidden:
+                self.assertNotIn(residue, text)
+
+        for reference_root in (
+            REPO_ROOT / "codex-skill" / "references",
+            REPO_ROOT / "skill" / "references",
+        ):
+            for path in reference_root.glob("*.md"):
+                text = path.read_text(encoding="utf-8")
+                for residue in forbidden:
+                    self.assertNotIn(residue, text, msg=str(path))
+
     def test_skill_trigger_boundary_prompt_matrix(self) -> None:
         source_skill = (REPO_ROOT / "codex-skill" / "SKILL.md").read_text(encoding="utf-8")
         bundle_skill = (REPO_ROOT / "skill" / "SKILL.md").read_text(encoding="utf-8")
         for text in (source_skill, bundle_skill):
-            self.assertIn("Trigger only on explicit requests", text)
-            self.assertIn("analyze installed skill usage", text)
-            self.assertIn("structure-only skill inventory", text)
-            self.assertIn("not for ordinary repository", text)
-            self.assertIn("human skills", text)
+            self.assertIn("structure-only", text)
+            self.assertIn("ordinary repository", text)
+            self.assertIn("human skill", text)
             self.assertIn("general security audit", text)
+        self.assertIn("Trigger only on explicit requests", source_skill)
+        self.assertIn("analyze installed skill usage", source_skill)
+        self.assertIn("structure-only skill inventory", source_skill)
+        self.assertIn("Use this skill only after a direct request", bundle_skill)
+        self.assertIn("disable-model-invocation: true", bundle_skill)
 
         def contract_triggers(prompt: str) -> bool:
             text = prompt.lower()

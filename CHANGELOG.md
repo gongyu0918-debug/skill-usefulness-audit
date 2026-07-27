@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 0.3.18
+
+- Remove store, install, invocation, and cross-host notices from the generated runtime entry while keeping OpenClaw paths and execution rules intact
+- Use a short natural ClawHub description and a concise English GitHub README
+- Keep each structure-only and raw-JSON warning in one load-bearing location and add entry-residue regression checks
+
 ## 0.3.17
 
 - Reduce duplicated runtime rules, maintainer-only validation residue, and repeated command examples while preserving trigger, safety, scoring, report, and package-boundary contracts

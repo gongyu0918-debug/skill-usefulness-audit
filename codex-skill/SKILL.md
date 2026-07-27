@@ -11,10 +11,6 @@ metadata: {"openclaw":{"skillKey":"skill-usefulness-audit","requires":{"bins":["
 
 # Skill Usefulness Audit
 
-## Overview
-
-Judge whether installed agent skills still deserve to stay installed using usage, overlap, outcome impact, burden, confidence, optional community evidence, and static risk hints.
-
 ## Manual Trigger Only
 
 Use this skill only after a direct request to audit installed agent skills, their usage, overlap, cleanup options, or a structure-only inventory.
@@ -77,13 +73,12 @@ Add evidence only when available:
 - `--ablation-file`: normalized JSON or JSONL skill-on/skill-off results.
 - `--community-file`: offline JSON, JSONL, CSV, or TSV registry metrics.
 - `--ablation-plan-out`: a cost estimate and focused replay plan; its case counts can be overridden with the four `--ablation-*-cases` options documented by `--help`.
-- `--json-out`: machine-readable evidence only when requested or needed by another tool. Do not paste raw JSON into chat unless requested.
+- `--json-out`: machine-readable evidence only when requested or needed by another tool.
 
 Pass `--report-language zh-CN` for a Chinese invocation and `--report-language en` for an English invocation. `auto` reads `SKILL_AUDIT_REPORT_LANGUAGE` or the process locale, then falls back to English.
 
 Run without extra files only when you need a structure-only audit.
 Usage, community, and ablation evidence become lower-confidence in that mode.
-Do not delete skills based only on a structure-only report.
 History and usage files may contain sensitive conversations, local paths, project names, and customer data.
 Missing env means not configured in the current audit process, not proof that the skill is broken in every host.
 
@@ -106,4 +101,4 @@ Keep deletion advice conservative for system or host-core skills, and prefer nar
 - `scripts/skill_usefulness_audit_lib/`: collect metadata, score skills, scan static risk hints, and render Markdown reports plus optional JSON artifacts.
 - `references/report-narration-prompt.md`: concise prompt for turning the report into a user-facing conversational summary.
 - `references/scoring-rubric.md`: 10-point scoring rules, confidence logic, community prior, and action thresholds.
-- `references/ablation-protocol.md`: normalized replay method for historical conversation tests.
+- `references/ablation-protocol.md`: normalized replay method for historical conversations.
