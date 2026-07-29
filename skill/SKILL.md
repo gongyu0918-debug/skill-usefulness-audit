@@ -2,7 +2,7 @@
 name: skill-usefulness-audit
 slug: skill-usefulness-audit
 description: Review your installed agent skills to see what you actually use, what overlaps, and what may no longer be worth keeping.
-version: 0.3.18
+version: 0.3.19
 tags: ["audit","skills","ablation","openclaw"]
 user-invocable: true
 disable-model-invocation: true

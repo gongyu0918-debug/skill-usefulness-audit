@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 0.3.19
+
+- Shorten the multi-agent routing description while preserving explicit installed-skill triggers and code-review, security-audit, and human-skill exclusions
+- Remove repeated reference prose while keeping scoring, risk, health, ablation, action-threshold, and report-delivery contracts intact
+- Guard the reduced entry and reference load with routing, context-unit, semantic-contract, and source/bundle parity checks
+
 ## 0.3.18
 
 - Remove store, install, invocation, and cross-host notices from the generated runtime entry while keeping OpenClaw paths and execution rules intact
