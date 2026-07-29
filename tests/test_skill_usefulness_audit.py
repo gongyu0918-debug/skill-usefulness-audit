@@ -3366,9 +3366,22 @@ class SkillUsefulnessAuditTests(unittest.TestCase):
             self.assertIn("ordinary repository", text)
             self.assertIn("human skill", text)
             self.assertIn("general security audit", text)
-        self.assertIn("Trigger only on explicit requests", source_skill)
-        self.assertIn("analyze installed skill usage", source_skill)
-        self.assertIn("structure-only skill inventory", source_skill)
+        source_frontmatter, _ = SYNC_MODULE.parse_frontmatter(source_skill)
+        source_description = str(source_frontmatter["description"])
+        for required in (
+            "Audit installed agent skills",
+            "usage",
+            "overlap",
+            "cleanup",
+            "explicit audits",
+            "structure-only inventories",
+            "ordinary repository code review",
+            "general security audits",
+            "human skill assessment",
+        ):
+            self.assertIn(required, source_description)
+        description_bloat_threshold = 60
+        self.assertLess(AUDIT_MODULE.estimate_context_units(source_description), description_bloat_threshold)
         self.assertIn("Use this skill only after a direct request", bundle_skill)
         self.assertIn("disable-model-invocation: true", bundle_skill)
 

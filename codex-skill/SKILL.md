@@ -1,6 +1,6 @@
 ---
 name: skill-usefulness-audit
-description: Audit or inventory installed agent-skill packages for cleanup using usage, overlap, burden, risk, and optional ablation/community evidence. Trigger only on explicit requests to review installed agent skills, analyze installed skill usage, or run a structure-only skill inventory; not for ordinary repository code review, general security audit, or human skills.
+description: Audit installed agent skills for usage, overlap, and cleanup. Use for explicit audits, usage analysis, or structure-only inventories; not ordinary repository code review, general security audits, or human skill assessment.
 compatibility: AgentSkills-compatible; tested for Codex, OpenClaw, Hermes, and Claude Code. Requires Python 3.10+ for the bundled audit script.
 tags: ["audit","skills","ablation","agent-skills"]
 user-invocable: true
