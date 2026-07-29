@@ -3323,6 +3323,78 @@ class SkillUsefulnessAuditTests(unittest.TestCase):
         self.assertIn('--tags "latest,audit,skills,ablation,openclaw"', maintainer_guide)
         self.assertNotIn("--version 0.3.14", maintainer_guide)
 
+    def test_runtime_references_stay_compact_without_losing_contracts(self) -> None:
+        reference_root = REPO_ROOT / "codex-skill" / "references"
+        bundle_reference_root = REPO_ROOT / "skill" / "references"
+        scoring_rubric = (reference_root / "scoring-rubric.md").read_text(encoding="utf-8")
+        ablation_protocol = (reference_root / "ablation-protocol.md").read_text(encoding="utf-8")
+        narration_prompt = (reference_root / "report-narration-prompt.md").read_text(encoding="utf-8")
+
+        # Validated 0.3.19 ceilings guard the reduced prompt load. Semantic checks below prevent size-only deletion.
+        SCORING_RUBRIC_MAX_CHARS = 10_850
+        ABLATION_PROTOCOL_MAX_CHARS = 2_900
+        NARRATION_PROMPT_MAX_CHARS = 850
+        self.assertLessEqual(len(scoring_rubric), SCORING_RUBRIC_MAX_CHARS)
+        self.assertLessEqual(len(ablation_protocol), ABLATION_PROTOCOL_MAX_CHARS)
+        self.assertLessEqual(len(narration_prompt), NARRATION_PROMPT_MAX_CHARS)
+        self.assertLess(len(ablation_protocol.splitlines()), 100)
+
+        for name, source_text in (
+            ("scoring-rubric.md", scoring_rubric),
+            ("ablation-protocol.md", ablation_protocol),
+            ("report-narration-prompt.md", narration_prompt),
+        ):
+            self.assertEqual(
+                (bundle_reference_root / name).read_text(encoding="utf-8"),
+                source_text,
+                msg=f"generated bundle reference drifted: {name}",
+            )
+
+        for required in (
+            "`local_score = usage_score + uniqueness_score + impact_score`",
+            "`quality_penalty`: `0.0-2.5`",
+            "`static_quality_penalty`: `0.0-1.4`",
+            "`final_score = clamp(local_score - quality_penalty, 0.0, 10.0)`",
+            "Only fenced code blocks in `SKILL.md` and directly linked Markdown references are scanned as commands",
+            "Credential-like content checks still cover `SKILL.md`",
+            "`script-syntax-error`: final score cap `4.0`",
+            "`empty-skill-contract`: final score cap `5.5`",
+            "`script-import-error`: final score cap `5.5`",
+            "`script-failure-burden`: final score cap `4.0` when the penalty is at least `0.45`",
+            "confidence `< 0.55` and `final_score < 4.5`: `insufficient-evidence`",
+        ):
+            self.assertIn(required, scoring_rubric)
+
+        for required in (
+            "`with_skill`",
+            "`without_skill`",
+            "optional `pass` and/or `score`",
+            "currently does not affect the audit score",
+            "unknown or missing verdict",
+            "`3/3` cases are `same`",
+            "at least `2/3` cases are `better`",
+            "Expand to `5`",
+            "Expand to `10`",
+            'Delete-boundary means "needs stronger human review evidence", not automatic deletion authority.',
+            "`estimated_context_units_per_case`",
+            "`--ablation-file`",
+        ):
+            self.assertIn(required, ablation_protocol)
+        for verdict in ("`better`", "`same`", "`worse`"):
+            self.assertIn(verdict, ablation_protocol)
+
+        for required in (
+            "Copy it verbatim into chat",
+            "Do not add headings, bullets, extra counts",
+            "actual use, missing use evidence, overlap, and verified outcome impact",
+            "Leave scores, internal codes, risk, bundle health, and tables in the Markdown evidence",
+            "clean Chinese for `zh-CN` and clean English for `en`",
+            "Do not paste raw JSON",
+            "manual-review recommendations",
+            "Never remove, merge, isolate, or disable a skill automatically",
+        ):
+            self.assertIn(required, narration_prompt)
+
     def test_published_skill_entries_exclude_store_and_maintenance_residue(self) -> None:
         source_skill = (REPO_ROOT / "codex-skill" / "SKILL.md").read_text(encoding="utf-8")
         bundle_skill = (REPO_ROOT / "skill" / "SKILL.md").read_text(encoding="utf-8")
