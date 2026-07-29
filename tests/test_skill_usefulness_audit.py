@@ -3452,6 +3452,11 @@ class SkillUsefulnessAuditTests(unittest.TestCase):
             "human skill assessment",
         ):
             self.assertIn(required, source_description)
+        excluded_scope_clause = (
+            "; not ordinary repository code review, general security audits, "
+            "or human skill assessment."
+        )
+        self.assertTrue(source_description.endswith(excluded_scope_clause))
         description_bloat_threshold = 60
         self.assertLess(AUDIT_MODULE.estimate_context_units(source_description), description_bloat_threshold)
         self.assertIn("Use this skill only after a direct request", bundle_skill)
