@@ -255,8 +255,21 @@ Use `final_score` for verdict bands.
 
 ## Action Rules
 
-Implementation combines source/core status, static risk, quality burden, final score, confidence, skill kind, overlap, usage, and community prior; code order resolves conflicts.
+Evaluate top to bottom; the first matching rule wins.
 
-Emitted action values: `keep-system`, `review-system`, `quarantine-review`, `keep-review-risk`, `keep-review-burden`, `review-burden`, `keep`, `keep-narrow`, `review-risk`, `observe-30d`, `merge-or-review`, `review-vs-community`, `review`, `merge-delete`, and `delete`.
+| Condition | Action |
+| --- | --- |
+| system source, high risk / otherwise | `review-system` / `keep-system` |
+| high risk | `quarantine-review` |
+| medium risk and score `>= 6.0` | `keep-review-risk` |
+| quality penalty `>= 1.2` and score `>= 6.0` / `>= 4.5` | `keep-review-burden` / `review-burden` |
+| score `>= 8.0` / `>= 6.0` | `keep` / `keep-narrow` |
+| remaining medium risk | `review-risk` |
+| confidence `< 0.55` | `observe-30d` |
+| score `>= 4.5`: overlap `>= 0.65` / community prior `>= 0.6` / otherwise | `merge-or-review` / `review-vs-community` / `review` |
+| API/tool skill: zero calls and overlap `>= 0.75` / community prior `>= 0.6` / otherwise | `merge-delete` / `review-vs-community` / `merge-or-review` |
+| community prior `>= 0.6` | `review-vs-community` |
+| score `< 3.0` | `delete` |
+| otherwise, including overlap `>= 0.65` with calls `<= 1` | `merge-delete` |
 
 `delete`, `merge-delete`, and `quarantine-review` are report recommendations only. They are never permission for automatic deletion, isolation, or disabling without human review.

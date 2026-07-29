@@ -3330,13 +3330,22 @@ class SkillUsefulnessAuditTests(unittest.TestCase):
         ablation_protocol = (reference_root / "ablation-protocol.md").read_text(encoding="utf-8")
         narration_prompt = (reference_root / "report-narration-prompt.md").read_text(encoding="utf-8")
 
-        # Validated 0.3.19 ceilings guard the reduced prompt load. Semantic checks below prevent size-only deletion.
-        SCORING_RUBRIC_MAX_CHARS = 10_850
-        ABLATION_PROTOCOL_MAX_CHARS = 2_900
-        NARRATION_PROMPT_MAX_CHARS = 850
-        self.assertLessEqual(len(scoring_rubric), SCORING_RUBRIC_MAX_CHARS)
-        self.assertLessEqual(len(ablation_protocol), ABLATION_PROTOCOL_MAX_CHARS)
-        self.assertLessEqual(len(narration_prompt), NARRATION_PROMPT_MAX_CHARS)
+        # Validated 0.3.19 ceilings guard loaded context, while semantic checks below prevent size-only deletion.
+        SCORING_RUBRIC_MAX_CONTEXT_UNITS = 2_920
+        ABLATION_PROTOCOL_MAX_CONTEXT_UNITS = 725
+        NARRATION_PROMPT_MAX_CONTEXT_UNITS = 215
+        self.assertLessEqual(
+            AUDIT_MODULE.estimate_context_units(scoring_rubric),
+            SCORING_RUBRIC_MAX_CONTEXT_UNITS,
+        )
+        self.assertLessEqual(
+            AUDIT_MODULE.estimate_context_units(ablation_protocol),
+            ABLATION_PROTOCOL_MAX_CONTEXT_UNITS,
+        )
+        self.assertLessEqual(
+            AUDIT_MODULE.estimate_context_units(narration_prompt),
+            NARRATION_PROMPT_MAX_CONTEXT_UNITS,
+        )
         self.assertLess(len(ablation_protocol.splitlines()), 100)
 
         for name, source_text in (
@@ -3362,6 +3371,11 @@ class SkillUsefulnessAuditTests(unittest.TestCase):
             "`script-import-error`: final score cap `5.5`",
             "`script-failure-burden`: final score cap `4.0` when the penalty is at least `0.45`",
             "confidence `< 0.55` and `final_score < 4.5`: `insufficient-evidence`",
+            "Evaluate top to bottom; the first matching rule wins.",
+            "quality penalty `>= 1.2` and score `>= 6.0` / `>= 4.5`",
+            "score `>= 4.5`: overlap `>= 0.65` / community prior `>= 0.6` / otherwise",
+            "API/tool skill: zero calls and overlap `>= 0.75` / community prior `>= 0.6` / otherwise",
+            "otherwise, including overlap `>= 0.65` with calls `<= 1`",
         ):
             self.assertIn(required, scoring_rubric)
 
