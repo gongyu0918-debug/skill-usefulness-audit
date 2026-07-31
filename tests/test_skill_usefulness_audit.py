@@ -3292,6 +3292,11 @@ class SkillUsefulnessAuditTests(unittest.TestCase):
             self.assertIn("Never delete, merge, quarantine, isolate, or disable skills automatically.", text)
             self.assertIn("Do not fake no-tool ablation for `api` or `tool` skills", text)
             self.assertIn("Use one run for both output layers", text)
+            self.assertIn("only when checking or explaining a score, verdict, or action", text)
+            self.assertIn("generate an ablation plan without loading the protocol", text)
+            self.assertIn("only when another agent or host must deliver an already-generated report", text)
+            self.assertNotIn("then score it with", text)
+            self.assertNotIn("Before delivering the result, read", text)
             self.assertNotIn("## Borrowed Idea Gate", text)
 
         self.assertIn("## Quick start", readme)
