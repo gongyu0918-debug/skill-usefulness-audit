@@ -149,7 +149,7 @@ Quality penalty captures the cost of keeping a skill and is deducted from `local
 Use direct usage logs when available:
 
 - `overtrigger-low-execution`: `0.45` when `calls >= 8` and `executions / calls < 0.25`
-- `overtrigger-misfire`: `0.35` when `false_triggers >= 3` or `false_triggers / calls >= 0.25`
+- `overtrigger-misfire`: `0.35` when `calls >= 5` and (`false_triggers >= 3` or `false_triggers / calls >= 0.25`)
 - `overtrigger-no-impact`: `0.40` when `calls >= 5`, `consistency_rate >= 0.85`, and `better_rate <= 0.10`
 - `reference-overload`: `0.30` when `reference_loads >= 10` and `reference_loads / calls >= 3.0`
 - `script-failure-burden`: `0.45` when script failures are frequent

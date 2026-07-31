@@ -1774,6 +1774,27 @@ class SkillUsefulnessAuditTests(unittest.TestCase):
         self.assertIn("agent-repair-burden", item["quality_flags"])
         self.assertIn("quality", item["score_breakdown"])
 
+    def test_overtrigger_misfire_requires_five_call_sample(self) -> None:
+        below_sample = AUDIT_MODULE.runtime_quality_evidence(
+            {"calls": 3, "false_triggers": 3},
+            None,
+        )
+        at_sample = AUDIT_MODULE.runtime_quality_evidence(
+            {"calls": 5, "false_triggers": 3},
+            None,
+        )
+
+        self.assertNotIn("overtrigger-misfire", {item["label"] for item in below_sample})
+        matching = [item for item in at_sample if item["label"] == "overtrigger-misfire"]
+        self.assertEqual(len(matching), 1)
+        self.assertEqual(matching[0]["penalty"], 0.35)
+
+        rubric = (REPO_ROOT / "codex-skill" / "references" / "scoring-rubric.md").read_text(encoding="utf-8")
+        self.assertIn(
+            "`calls >= 5` and (`false_triggers >= 3` or `false_triggers / calls >= 0.25`)",
+            rubric,
+        )
+
     def test_markdown_quality_burden_shows_uncapped_penalty(self) -> None:
         skills_root = self.tempdir / "skills"
         skill_dir = write_skill(
