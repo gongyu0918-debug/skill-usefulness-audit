@@ -42,12 +42,12 @@ Examples: Excel, DOCX, PDF, browser automation, deployment, OCR, external API wr
 1. Collect user-provided roots before host-local defaults.
 2. Load only the usage, history, ablation, and community evidence that is available.
 3. Inspect each `SKILL.md` and its script/reference/asset metrics.
-4. Classify each skill as `api`, `tool`, or `general`, then score it with `references/scoring-rubric.md`.
+4. Let the bundled script classify each skill as `api`, `tool`, or `general` and calculate its score. Read `references/scoring-rubric.md` only when checking or explaining a score, verdict, or action.
 5. Print the short usefulness report and, when requested, write Markdown evidence or an ablation plan.
 
 ## Ablation Rules
 
-Read `references/ablation-protocol.md` only when generating an ablation plan or evaluating ablation results.
+Read `references/ablation-protocol.md` only when running replays, preparing normalized ablation records, or reviewing mixed or delete-boundary results. The script can generate an ablation plan without loading the protocol.
 Replay only selected `general` candidates with identical prompts/artifacts and pairwise judging.
 Do not fake no-tool ablation for `api` or `tool` skills; use the rubric's protected-capability branch.
 
@@ -89,7 +89,7 @@ Standard output is a short natural-language report. Its opening paragraph states
 When `--markdown-out` is provided, write the detailed evidence—with scores, action codes, missing evidence, burden, and risk notes—in the same run.
 Match the user's language: clean Chinese for `zh-CN` and clean English for `en`, except for skill names and unavoidable paths or commands.
 
-Before delivering the result, read `references/report-narration-prompt.md`. Copy the short report to chat verbatim, apart from making its evidence path clickable. Do not paste raw JSON or the full Markdown evidence unless the user asks.
+Copy the short report to chat verbatim, apart from making its evidence path clickable. Do not paste raw JSON or the full Markdown evidence unless the user asks. Read `references/report-narration-prompt.md` only when another agent or host must deliver an already-generated report.
 
 JSON includes `report_mode`, per-skill `score_breakdown`, `quality_penalty`, `quality_penalty_uncapped`, `quality_evidence`, `community_breakdown`, `action_advice`, and `risk_review`. It includes `ablation_plan` only when `--ablation-plan-out` is used.
 
