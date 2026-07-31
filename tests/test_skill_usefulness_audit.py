@@ -3563,12 +3563,12 @@ class SkillUsefulnessAuditTests(unittest.TestCase):
             "listing alone",
             "code review",
             "security audits",
-            "people",
+            "people assessment",
         ):
             self.assertIn(required, source_description)
         excluded_scope_clause = (
             "; not for listing alone, code review, security audits, "
-            "or people."
+            "or people assessment."
         )
         self.assertTrue(source_description.endswith(excluded_scope_clause))
         description_bloat_threshold = 60
@@ -3663,6 +3663,11 @@ class SkillUsefulnessAuditTests(unittest.TestCase):
             ("positive", "检查我装的 ClawHub 技能有没有重复和过宽触发", True),
             ("positive", "Generate a structure-only skill inventory for this agent skill library", True),
             ("positive", "分析所有工具类 skill 的 usage 数据", True),
+            (
+                "positive",
+                "Review my installed skills for overlap, including people-management skills",
+                True,
+            ),
             ("negative", "Please code review this PR for bugs", False),
             ("negative", "Security audit my auth middleware", False),
             ("negative", "Install the best PDF skill", False),
