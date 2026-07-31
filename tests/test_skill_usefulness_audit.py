@@ -535,11 +535,11 @@ class SkillUsefulnessAuditTests(unittest.TestCase):
 
         report = "\n".join(AUDIT_MODULE.decision_summary(ranked, language="zh-CN"))
 
-        self.assertIn("- skill-0: `keep`。分数 9.1; 1次调用。", report)
+        self.assertIn("- skill-0：`keep`。分数 9.1；1次调用。", report)
         self.assertNotIn("`keep`. 分数", report)
         self.assertNotIn("`keep`。 分数", report)
         self.assertIn("- 其余 1 个见后面的证据表。", report)
-        self.assertNotIn("- skill-5:", report)
+        self.assertNotIn("- skill-5：", report)
 
     def run_audit(self, *args: str) -> subprocess.CompletedProcess[str]:
         env = dict(os.environ)
@@ -1818,8 +1818,8 @@ class SkillUsefulnessAuditTests(unittest.TestCase):
         self.assertEqual(item["quality_penalty"], 2.5)
         self.assertGreater(item["quality_penalty_uncapped"], item["quality_penalty"])
         report = markdown_out.read_text(encoding="utf-8")
-        self.assertIn("| Skill | Cost | Raw cost | Flags | Notes |", report)
-        self.assertIn(f"{item['quality_penalty_uncapped']:.1f}", report)
+        self.assertIn("| Skill | Cost | Raw cost | Main flags | Notes |", report)
+        self.assertIn(AUDIT_MODULE.fmt_score(item["quality_penalty_uncapped"]), report)
 
     def test_script_failure_rate_respects_explicit_zero_executions(self) -> None:
         evidence = AUDIT_MODULE.runtime_quality_evidence(
@@ -2238,7 +2238,7 @@ class SkillUsefulnessAuditTests(unittest.TestCase):
         )
         self.assertTrue(report.startswith("> This audit covers 3 skills"))
         self.assertIn(
-            f"Their loaded entry prompts contain {description_characters} characters, about 34 tokens",
+            f"Their loaded entry descriptions total {description_characters} characters, about 34 tokens",
             report,
         )
         self.assertLess(report.index("> This audit covers"), report.index("# Skill Usefulness Audit"))
@@ -2247,11 +2247,63 @@ class SkillUsefulnessAuditTests(unittest.TestCase):
         self.assertIn("- Useful enough to keep: 1", report)
         self.assertIn("- Keep watching for now: 1", report)
         self.assertIn("- Needs manual review: 1", report)
-        self.assertIn("- Risk needs attention: 1", report)
+        self.assertIn("- Of these, risk needs attention: 1", report)
         self.assertIn("clean-keeper: `keep`", report)
         self.assertIn("needs-evidence: `observe-30d`", report)
         self.assertIn("network-installer: `quarantine-review`", report)
+        self.assertIn("clean-keeper: `keep`. Score 8.0", report)
+        self.assertNotIn("`keep`. score", report)
+        self.assertIn("no matching usage record", report)
         self.assertIn("high risk; pause use and fix it", report)
+
+    def test_markdown_report_shows_unknown_usage_and_exact_burden_scores(self) -> None:
+        skills_root = self.tempdir / "skills"
+        write_skill(skills_root, "precision-helper", "Run focused release checks.")
+        write_skill(skills_root, "unknown-helper", "Summarize isolated project notes.")
+        usage_path = self.tempdir / "usage.json"
+        usage_path.write_text(
+            json.dumps(
+                [
+                    {
+                        "name": "precision-helper",
+                        "calls": 5,
+                        "recent_30d_calls": 2,
+                        "false_triggers": 3,
+                    }
+                ]
+            ),
+            encoding="utf-8",
+        )
+        markdown_out = self.tempdir / "report.md"
+        json_out = self.tempdir / "report.json"
+
+        self.run_audit(
+            "--skills-root",
+            str(skills_root),
+            "--usage-file",
+            str(usage_path),
+            "--markdown-out",
+            str(markdown_out),
+            "--json-out",
+            str(json_out),
+        )
+
+        report = markdown_out.read_text(encoding="utf-8")
+        payload = json.loads(json_out.read_text(encoding="utf-8"))
+        precise = self.first_result(payload, "precision-helper")
+        unknown = self.first_result(payload, "unknown-helper")
+        precise_row = next(line for line in report.splitlines() if "| precision-helper |" in line)
+        unknown_row = next(line for line in report.splitlines() if "| unknown-helper |" in line)
+
+        self.assertEqual(precise["quality_penalty"], 0.35)
+        self.assertIn("| 0.35 |", precise_row)
+        self.assertIn(f"| {AUDIT_MODULE.fmt_score(precise['final_score'])} |", precise_row)
+        self.assertEqual(AUDIT_MODULE.fmt_score(3.65), "3.65")
+        self.assertEqual(AUDIT_MODULE.fmt_score(4.0), "4.0")
+        self.assertEqual(unknown["usage_source"], "missing")
+        self.assertIn("calls=0; usage=missing@0.00", unknown["basis"])
+        self.assertIn("| - | - |", unknown_row)
+        self.assertIn("calls=unknown; usage=missing@0.00", unknown_row)
 
     def test_default_stdout_is_a_short_usefulness_report(self) -> None:
         skills_root = self.tempdir / "skills"
@@ -2297,7 +2349,7 @@ class SkillUsefulnessAuditTests(unittest.TestCase):
         )
         self.assertLessEqual(len(summary.splitlines()), 6)
         self.assertIn("本次审计了3个技能", summary)
-        self.assertIn(f"入口提示词共{description_characters}个字符，约合34个token", summary)
+        self.assertIn(f"入口描述共{description_characters}个字符，约合34个token", summary)
         self.assertIn("常用技能：", summary)
         self.assertNotIn("明确用上：", summary)
         self.assertIn("used-helper（近30天使用8次）", summary)
@@ -2316,7 +2368,7 @@ class SkillUsefulnessAuditTests(unittest.TestCase):
             self.assertNotIn(internal_term, summary)
         self.assertNotIn("|", summary)
         self.assertIn("## 评分表", report)
-        self.assertIn("network-installer: `quarantine-review`", report)
+        self.assertIn("network-installer：`quarantine-review`", report)
         self.assertIn("## 风险提示", report)
 
     def test_default_english_stdout_is_short_and_does_not_mix_languages(self) -> None:
@@ -2355,7 +2407,7 @@ class SkillUsefulnessAuditTests(unittest.TestCase):
         )
         self.assertIn("This audit reviewed 3 skills", summary)
         self.assertIn(
-            f"The loaded skill entry prompts contain {description_characters} characters, about 34 tokens",
+            f"The loaded skill entry descriptions contain {description_characters} characters, about 34 tokens",
             summary,
         )
         self.assertIn("Frequently used skills:", summary)
@@ -2433,8 +2485,19 @@ class SkillUsefulnessAuditTests(unittest.TestCase):
             "--report-language",
             "zh-CN",
         )
+        en_result = self.run_audit(
+            "--skills-root",
+            str(skills_root),
+            "--usage-file",
+            str(usage_path),
+            "--ablation-file",
+            str(ablation_path),
+            "--report-language",
+            "en",
+        )
 
         summary = result.stdout.strip()
+        en_summary = en_result.stdout.strip()
         self.assertIn("1个有明确使用记录", summary)
         self.assertIn("同时有2个达到重点复查条件", summary)
         self.assertNotIn("0个", summary)
@@ -2447,6 +2510,10 @@ class SkillUsefulnessAuditTests(unittest.TestCase):
         self.assertNotIn("delete", summary)
         self.assertNotIn("merge-delete", summary)
         self.assertNotIn("最终分", summary)
+        self.assertNotIn("Undecided:", en_summary)
+        self.assertIn("Review closely: tone-polisher.", en_summary)
+        self.assertIn("Review closely: tone-helper.", en_summary)
+        self.assertNotIn(", and high overlap", en_summary)
 
     def test_report_language_zh_cn_localizes_markdown_without_changing_json(self) -> None:
         skills_root = self.tempdir / "skills"
@@ -2501,15 +2568,17 @@ class SkillUsefulnessAuditTests(unittest.TestCase):
         self.assertIn("# 技能有用性审计", report)
         self.assertIn("## 决策摘要", report)
         self.assertIn("先看判断结果；详细依据见后面的表格。", report)
-        self.assertIn("- 建议保留: 1", report)
-        self.assertIn("- 建议暂时观察: 1", report)
+        self.assertIn("- 建议保留：1", report)
+        self.assertIn("- 建议暂时观察：1", report)
         self.assertIn("### 建议人工复核", report)
-        self.assertIn("clean-keeper: `keep`。分数 8.0; 12次调用; 近30天 8次调用; 还没有消融结果。", report)
-        self.assertIn("needs-evidence: `observe-30d`。分数 4.0; 没有匹配的使用记录; 还没有消融结果。", report)
-        self.assertIn("network-installer: `quarantine-review`", report)
-        self.assertIn("风险提示: 高风险，先暂停使用并处理", report)
+        self.assertIn("clean-keeper：`keep`。分数 8.0；12次调用；近30天 8次调用；还没有消融结果。", report)
+        self.assertIn("needs-evidence：`observe-30d`。分数 4.0；没有匹配的使用记录；还没有消融结果。", report)
+        self.assertIn("network-installer：`quarantine-review`", report)
+        self.assertIn("风险提示：高风险，先暂停使用并处理", report)
         self.assertIn("## 评分表", report)
         self.assertIn("## 风险提示", report)
+        self.assertIn("使用数据、消融数据", report)
+        self.assertNotIn("使用数据, 消融数据", report)
         self.assertNotIn("## Decision Summary", report)
 
     def test_auto_report_language_uses_environment_hint(self) -> None:
@@ -2575,6 +2644,8 @@ class SkillUsefulnessAuditTests(unittest.TestCase):
         payload = json.loads(json_out.read_text(encoding="utf-8"))
         self.assertIn("- Directories not audited: 2", report)
         self.assertIn("## Not Audited", report)
+        self.assertIn(f"| `{skills_root / 'draft-folder'}` |", report)
+        self.assertIn(f"| `{skills_root / '.system' / 'official-helper'}` |", report)
         self.assertIn("No SKILL.md; this audit only scores directories with a skill entry file.", report)
         self.assertIn("System or built-in skill; skipped unless --include-system is used.", report)
         self.assertEqual(len(payload["not_audited"]), 2)
@@ -2648,6 +2719,8 @@ class SkillUsefulnessAuditTests(unittest.TestCase):
 
         report = markdown_out.read_text(encoding="utf-8")
         self.assertIn("最终分很低", report)
+        self.assertIn("人工复核后建议", report)
+        self.assertNotIn("Agent 复核", report)
         self.assertNotIn("very low final score", report)
 
     def test_unknown_report_language_falls_back_to_english(self) -> None:
