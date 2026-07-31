@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+## 0.3.20
+
+- Reduce the multi-agent routing description while preserving installed-collection scope, explicit-request gating, and exclusions for listing-only, code-review, security-audit, and people-assessment requests
+- Load scoring, narration, and ablation references only for the workflows that need them, without deleting their scoring, delivery, or replay contracts
+- Align the documented overtrigger-misfire threshold with the existing five-call runtime gate
+- Make full Markdown evidence show unknown usage truthfully, preserve exact decimal scores and Windows paths, and use cleaner Chinese and English without changing JSON or scoring
+
 ## 0.3.19
 
 - Shorten the multi-agent routing description while preserving explicit installed-skill triggers and code-review, security-audit, and human-skill exclusions
