@@ -3455,20 +3455,21 @@ class SkillUsefulnessAuditTests(unittest.TestCase):
         source_frontmatter, _ = SYNC_MODULE.parse_frontmatter(source_skill)
         source_description = str(source_frontmatter["description"])
         for required in (
-            "Audit installed agent skills",
+            "Audit installed agent skill collections",
             "usage",
             "overlap",
             "cleanup",
-            "explicit audits",
-            "structure-only inventories",
-            "ordinary repository code review",
-            "general security audits",
-            "human skill assessment",
+            "structure-only inventory",
+            "Use only on request",
+            "listing alone",
+            "code review",
+            "security audits",
+            "people",
         ):
             self.assertIn(required, source_description)
         excluded_scope_clause = (
-            "; not ordinary repository code review, general security audits, "
-            "or human skill assessment."
+            "; not for listing alone, code review, security audits, "
+            "or people."
         )
         self.assertTrue(source_description.endswith(excluded_scope_clause))
         description_bloat_threshold = 60
