@@ -3444,7 +3444,7 @@ class SkillUsefulnessAuditTests(unittest.TestCase):
                 text = path.read_text(encoding="utf-8")
                 assert_no_residue(text, path)
 
-    def test_skill_trigger_boundary_prompt_matrix(self) -> None:
+    def test_skill_routing_intent_contract_and_description_budget(self) -> None:
         source_skill = (REPO_ROOT / "codex-skill" / "SKILL.md").read_text(encoding="utf-8")
         bundle_skill = (REPO_ROOT / "skill" / "SKILL.md").read_text(encoding="utf-8")
         for text in (source_skill, bundle_skill):
@@ -3477,7 +3477,9 @@ class SkillUsefulnessAuditTests(unittest.TestCase):
         self.assertIn("Use this skill only after a direct request", bundle_skill)
         self.assertIn("disable-model-invocation: true", bundle_skill)
 
-        def contract_triggers(prompt: str) -> bool:
+        # This deterministic matcher records the intended boundary; it does not
+        # simulate host/model routing, which needs a separate fresh-agent check.
+        def documented_intent_triggers(prompt: str) -> bool:
             text = prompt.lower()
             direct = "skill-usefulness-audit" in text or "$skill-usefulness-audit" in text
             negative_terms = (
@@ -3576,9 +3578,14 @@ class SkillUsefulnessAuditTests(unittest.TestCase):
             ("boundary", "对 agent 技能库做一次 structure-only 盘点", True),
         ]
         failures = [
-            {"group": group, "prompt": prompt, "expected": expected, "actual": contract_triggers(prompt)}
+            {
+                "group": group,
+                "prompt": prompt,
+                "expected": expected,
+                "actual": documented_intent_triggers(prompt),
+            }
             for group, prompt, expected in cases
-            if contract_triggers(prompt) != expected
+            if documented_intent_triggers(prompt) != expected
         ]
         self.assertEqual(failures, [])
 
