@@ -114,7 +114,7 @@ Skip history ablation.
 Use protected-capability scoring instead:
 
 - start at `2.0`
-- add `1.0` when the skill ships executable scripts or hard capability resources
+- add `1.0` when the skill ships executable scripts or reference files
 - add `0.5` when highest overlap `< 0.35`
 - add `0.5` when calls `>= 3`
 - subtract `1.0` when highest overlap `>= 0.75`
@@ -134,7 +134,7 @@ Add:
 - `0.25` for protected `api/tool` classification
 - `0.25` for `general` skills with `>= 5` ablation cases
 - `0.15` for `general` skills with `1-4` ablation cases
-- `0.10` when overlap comparison has peers
+- `0.10` when more than one skill is in scope
 - `0.05` when only one skill exists in scope
 - `0.10` when community metadata exists
 
@@ -152,8 +152,7 @@ Use direct usage logs when available:
 - `overtrigger-misfire`: `0.35` when `calls >= 5` and (`false_triggers >= 3` or `false_triggers / calls >= 0.25`)
 - `overtrigger-no-impact`: `0.40` when `calls >= 5`, `consistency_rate >= 0.85`, and `better_rate <= 0.10`
 - `reference-overload`: `0.30` when `reference_loads >= 10` and `reference_loads / calls >= 3.0`
-- `script-failure-burden`: `0.45` when script failures are frequent
-- `script-failure-burden`: `0.20` when script failures are occasional
+- `script-failure-burden`: `0.45` when `script_failures >= 3` or the failure rate against executions (or calls) reaches `0.30`; `0.20` below that
 - `agent-repair-burden`: `0.30` when `repair_turns >= 3`
 
 ### Readiness burden
@@ -171,7 +170,7 @@ Scan installed skill files:
 - `empty-skill-contract`: `0.80` when the skill has no meaningful runtime contract beyond minimal or missing metadata
 - `prompt-bloat`: `0.40` when `SKILL.md` body is at least `5000` context units
 - `prompt-bloat`: `0.20` when `SKILL.md` body is at least `2500` context units
-- `broad-trigger-surface`: `0.25` when the frontmatter description uses broad trigger language
+- `broad-trigger-surface`: `0.25` for at least two broad trigger matches, or one match with description at `30+` context units
 - `description-bloat`: `0.25` when the frontmatter description is at least `120` context units
 - `description-bloat`: `0.10` when the frontmatter description is at least `60` context units
 - `reference-disclosure-gap`: `0.30` when at least 3 reference files exist and none are directly discoverable from `SKILL.md`
@@ -180,8 +179,8 @@ Scan installed skill files:
 - `reference-link-broken`: `0.25` when `SKILL.md` points to missing reference files
 - `reference-bloat`: `0.50` when references are at least 50 files or 50000 context units
 - `reference-bloat`: `0.25` when references are at least 20 files or 15000 context units
-- `long-reference-without-toc`: `0.20` when at least 3 long reference files lack a visible table of contents
-- `long-reference-without-toc`: `0.10` when 1-2 long reference files lack a visible table of contents
+- `long-reference-without-toc`: `0.20` when at least 3 reference files over `100` lines lack a visible table of contents
+- `long-reference-without-toc`: `0.10` when 1-2 such files lack one
 - `reference-content-pollution`: `0.35` when references include advertising, upsells, unrelated text, or other-tool/skill promotion
 - `asset-bloat`: `0.50` when assets are at least 200 files or 100 MB
 - `asset-bloat`: `0.25` when assets are at least 50 files or 25 MB
@@ -212,6 +211,8 @@ Weighted components:
 - `0.10`: stars
 - `0.05`: comments
 - `0.10`: maintenance freshness from `last_updated`
+
+Normalization: rating divides by `5.0`; volume signals use `log1p` with saturation `5000` (current), `20000` (all-time), `250` (trending, stars), and `100` (comments); maintenance scores `1.0/0.7/0.4/0.1` at `<=180/<=365/<=730/>730` days.
 
 Use it to rank review priority and benchmark replacements. Emit `community_breakdown` in JSON so users can see which registry signals contributed.
 
