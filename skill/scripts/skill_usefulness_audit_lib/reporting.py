@@ -504,7 +504,7 @@ def _deletion_evidence_parts(
 
     overlap = coerce_float(item.get("overlap_value"))
     peer = str(item.get("overlap_peer") or "").strip()
-    if overlap is not None and overlap >= 0.65:
+    if overlap is not None and overlap >= HIGH_OVERLAP_THRESHOLD:
         if normalized_language == "zh-CN":
             parts.append(f"和 {peer} 高度重叠" if peer else "和其他技能高度重叠")
         else:
@@ -515,7 +515,7 @@ def _deletion_evidence_parts(
         cases = coerce_int(ablation.get("cases")) or 0
         consistency = coerce_float(ablation.get("consistency_rate")) or 0.0
         better = coerce_float(ablation.get("better_rate")) or 0.0
-        if cases and consistency >= 0.85 and better <= 0.10:
+        if cases and consistency >= NO_IMPACT_CONSISTENCY_THRESHOLD and better <= NO_IMPACT_BETTER_THRESHOLD:
             parts.append(
                 "消融结果没有看到收益"
                 if normalized_language == "zh-CN"
@@ -786,102 +786,141 @@ def concise_report(
     review = [item for item in ranked if bool(item.get("delete_candidate"))]
     used = [item for item in ranked if _has_direct_usage(item)]
     undecided = [item for item in ranked if item not in review and item not in used]
-
+    headline_args = (len(ranked), len(used), len(undecided), len(review), entry_prompt_characters, entry_prompt_tokens)
     if normalized_language == "zh-CN":
-        headline = (
-            f"本次审计了{len(ranked)}个技能。当前因这些技能加载的入口描述共"
-            f"{entry_prompt_characters}个字符，约合{entry_prompt_tokens}个token。"
-        )
-        status_present = False
-        if used and len(used) == len(ranked):
-            headline += "这个技能有明确使用记录。" if len(ranked) == 1 else "这些技能都有明确使用记录。"
-            status_present = True
-        elif undecided and len(undecided) == len(ranked):
-            headline += "这个技能的使用情况目前还不清楚。" if len(ranked) == 1 else "这些技能的使用情况目前都不清楚。"
-            status_present = True
-        else:
-            status_parts = []
-            if used:
-                status_parts.append(f"{len(used)}个有明确使用记录")
-            if undecided:
-                status_parts.append(f"{len(undecided)}个的使用情况仍不清楚")
-            if status_parts:
-                headline += "其中" + "，".join(status_parts) + "。"
-                status_present = True
-        if review:
-            connector = "同时有" if status_present else "其中有"
-            headline += f"{connector}{len(review)}个达到重点复查条件。"
-        lines = [headline]
-        if used:
-            lines.append(f"常用技能：{_concise_usage_list(used, normalized_language, limit)}。")
-        if undecided:
-            lines.append(
-                f"暂时无法判断：{_concise_name_list(undecided, normalized_language, limit)}。"
-                "现有记录不足，暂不建议移除。"
-            )
-        for item in review[:limit]:
-            lines.append(
-                f"建议复查：{_item_display_name(item)}。{_concise_review_reason(item, normalized_language)}；"
-                "是否移除仍需人工确认。"
-            )
-        if len(review) > limit:
-            lines.append(f"另外{len(review) - limit}个复查对象见完整依据。")
-        if not_audited_count:
-            lines.append(f"另有{not_audited_count}个目录未纳入判断，原因见完整依据。")
-        if markdown_path is not None:
-            lines.append(f"完整依据已保存到：{markdown_path}。")
-        return "\n".join(lines)
+        headline = _concise_headline_zh_cn(*headline_args)
+    else:
+        headline = _concise_headline_en(*headline_args)
+    lines = [headline]
+    lines.extend(
+        _concise_section_lines(used, undecided, review, not_audited_count, markdown_path, limit, normalized_language)
+    )
+    return "\n".join(lines)
 
-    skill_word = "skill" if len(ranked) == 1 else "skills"
-    description_noun = "description contains" if len(ranked) == 1 else "descriptions contain"
+
+def _concise_headline_zh_cn(
+    ranked_count: int,
+    used_count: int,
+    undecided_count: int,
+    review_count: int,
+    entry_prompt_characters: int,
+    entry_prompt_tokens: int,
+) -> str:
     headline = (
-        f"This audit reviewed {len(ranked)} {skill_word}. The loaded skill entry {description_noun} "
+        f"本次审计了{ranked_count}个技能。当前因这些技能加载的入口描述共"
+        f"{entry_prompt_characters}个字符，约合{entry_prompt_tokens}个token。"
+    )
+    status_present = False
+    if used_count and used_count == ranked_count:
+        headline += "这个技能有明确使用记录。" if ranked_count == 1 else "这些技能都有明确使用记录。"
+        status_present = True
+    elif undecided_count and undecided_count == ranked_count:
+        headline += "这个技能的使用情况目前还不清楚。" if ranked_count == 1 else "这些技能的使用情况目前都不清楚。"
+        status_present = True
+    else:
+        status_parts = []
+        if used_count:
+            status_parts.append(f"{used_count}个有明确使用记录")
+        if undecided_count:
+            status_parts.append(f"{undecided_count}个的使用情况仍不清楚")
+        if status_parts:
+            headline += "其中" + "，".join(status_parts) + "。"
+            status_present = True
+    if review_count:
+        connector = "同时有" if status_present else "其中有"
+        headline += f"{connector}{review_count}个达到重点复查条件。"
+    return headline
+
+
+def _concise_headline_en(
+    ranked_count: int,
+    used_count: int,
+    undecided_count: int,
+    review_count: int,
+    entry_prompt_characters: int,
+    entry_prompt_tokens: int,
+) -> str:
+    skill_word = "skill" if ranked_count == 1 else "skills"
+    description_noun = "description contains" if ranked_count == 1 else "descriptions contain"
+    headline = (
+        f"This audit reviewed {ranked_count} {skill_word}. The loaded skill entry {description_noun} "
         f"{entry_prompt_characters} characters, about {entry_prompt_tokens} tokens."
     )
     status_present = False
-    if used and len(used) == len(ranked):
-        headline += " It has clear usage evidence." if len(ranked) == 1 else " All of them have clear usage evidence."
+    if used_count and used_count == ranked_count:
+        headline += " It has clear usage evidence." if ranked_count == 1 else " All of them have clear usage evidence."
         status_present = True
-    elif undecided and len(undecided) == len(ranked):
-        headline += " Its usage remains unclear." if len(ranked) == 1 else " Their usage remains unclear."
+    elif undecided_count and undecided_count == ranked_count:
+        headline += " Its usage remains unclear." if ranked_count == 1 else " Their usage remains unclear."
         status_present = True
-    elif used:
-        used_word = "skill has" if len(used) == 1 else "skills have"
-        headline += f" {len(used)} {used_word} clear usage evidence."
+    elif used_count:
+        used_word = "skill has" if used_count == 1 else "skills have"
+        headline += f" {used_count} {used_word} clear usage evidence."
         status_present = True
-    if undecided:
-        if len(undecided) != len(ranked):
-            undecided_word = "skill remains" if len(undecided) == 1 else "skills remain"
-            headline += f" {len(undecided)} {undecided_word} undecided."
+    if undecided_count:
+        if undecided_count != ranked_count:
+            undecided_word = "skill remains" if undecided_count == 1 else "skills remain"
+            headline += f" {undecided_count} {undecided_word} undecided."
             status_present = True
-    if review:
-        review_noun = "skill" if len(review) == 1 else "skills"
-        review_verb = "needs" if len(review) == 1 else "need"
+    if review_count:
+        review_noun = "skill" if review_count == 1 else "skills"
+        review_verb = "needs" if review_count == 1 else "need"
         adverb = " also" if status_present else ""
-        headline += f" {len(review)} {review_noun}{adverb} {review_verb} closer review."
-    lines = [headline]
+        headline += f" {review_count} {review_noun}{adverb} {review_verb} closer review."
+    return headline
+
+
+def _concise_section_lines(
+    used: list[dict[str, object]],
+    undecided: list[dict[str, object]],
+    review: list[dict[str, object]],
+    not_audited_count: int,
+    markdown_path: Path | None,
+    limit: int,
+    normalized_language: str,
+) -> list[str]:
+    lines: list[str] = []
     if used:
-        lines.append(f"Frequently used skills: {_concise_usage_list(used, normalized_language, limit)}.")
+        usage_list = _concise_usage_list(used, normalized_language, limit)
+        if normalized_language == "zh-CN":
+            lines.append(f"常用技能：{usage_list}。")
+        else:
+            lines.append(f"Frequently used skills: {usage_list}.")
     if undecided:
-        lines.append(
-            f"Undecided: {_concise_name_list(undecided, normalized_language, limit)}. "
-            "The available records are not enough to support removal."
-        )
+        name_list = _concise_name_list(undecided, normalized_language, limit)
+        if normalized_language == "zh-CN":
+            lines.append(f"暂时无法判断：{name_list}。现有记录不足，暂不建议移除。")
+        else:
+            lines.append(f"Undecided: {name_list}. The available records are not enough to support removal.")
     for item in review[:limit]:
         reason = _concise_review_reason(item, normalized_language)
-        reason = reason[:1].upper() + reason[1:]
-        lines.append(
-            f"Review closely: {_item_display_name(item)}. {reason}; "
-            "confirm the evidence before removing it."
-        )
+        if normalized_language == "zh-CN":
+            lines.append(f"建议复查：{_item_display_name(item)}。{reason}；是否移除仍需人工确认。")
+        else:
+            reason = reason[:1].upper() + reason[1:]
+            lines.append(
+                f"Review closely: {_item_display_name(item)}. {reason}; "
+                "confirm the evidence before removing it."
+            )
     if len(review) > limit:
-        lines.append(f"The full evidence lists {len(review) - limit} more skills for review.")
+        extra = len(review) - limit
+        if normalized_language == "zh-CN":
+            lines.append(f"另外{extra}个复查对象见完整依据。")
+        else:
+            extra_word = "skill" if extra == 1 else "skills"
+            lines.append(f"The full evidence lists {extra} more {extra_word} for review.")
     if not_audited_count:
-        directory_word = "directory was" if not_audited_count == 1 else "directories were"
-        lines.append(f"{not_audited_count} {directory_word} not included; the full evidence explains why.")
+        if normalized_language == "zh-CN":
+            lines.append(f"另有{not_audited_count}个目录未纳入判断，原因见完整依据。")
+        else:
+            directory_word = "directory was" if not_audited_count == 1 else "directories were"
+            lines.append(f"{not_audited_count} {directory_word} not included; the full evidence explains why.")
     if markdown_path is not None:
-        lines.append(f"Full evidence: {markdown_path}.")
-    return "\n".join(lines)
+        if normalized_language == "zh-CN":
+            lines.append(f"完整依据已保存到：{markdown_path}。")
+        else:
+            lines.append(f"Full evidence: {markdown_path}.")
+    return lines
 
 
 def risk_review_summary(level: str, evidence: list[dict[str, object]]) -> str:
@@ -1084,8 +1123,8 @@ def ablation_priority(item: dict[str, object]) -> tuple[float, list[str]]:
     consistency = float((ablation or {}).get("consistency_rate", 0.0)) if isinstance(ablation, dict) else 0.0
     better = float((ablation or {}).get("better_rate", 0.0)) if isinstance(ablation, dict) else 0.0
     has_review_signal = (
-        float(item["final_score"]) < 6.0
-        or float(item["overlap_value"]) >= 0.65
+        float(item["final_score"]) < SCORE_KEEP_NARROW_THRESHOLD
+        or float(item["overlap_value"]) >= HIGH_OVERLAP_THRESHOLD
         or float(item["quality_penalty"]) > 0
         or str(item["action"]) not in {"keep", "keep-narrow", "keep-system"}
     )
@@ -1097,19 +1136,19 @@ def ablation_priority(item: dict[str, object]) -> tuple[float, list[str]]:
     if cases >= 5:
         score += 1.0
         reasons.append("refresh existing ablation")
-        if consistency >= 0.85 and better <= 0.10:
+        if consistency >= NO_IMPACT_CONSISTENCY_THRESHOLD and better <= NO_IMPACT_BETTER_THRESHOLD:
             score += 1.0
             reasons.append("prior no-impact ablation")
     if item["missing_ablation"]:
         score += 2
         reasons.append("missing ablation")
-    if float(item["final_score"]) < 6.0:
+    if float(item["final_score"]) < SCORE_KEEP_NARROW_THRESHOLD:
         score += 2
         reasons.append("weak final score")
-    if float(item["overlap_value"]) >= 0.65:
+    if float(item["overlap_value"]) >= HIGH_OVERLAP_THRESHOLD:
         score += 2
         reasons.append("high overlap")
-    if float(item["quality_penalty"]) >= 0.6:
+    if float(item["quality_penalty"]) >= QUALITY_BURDEN_HIGH_THRESHOLD:
         score += 2
         reasons.append("high quality burden")
     elif float(item["quality_penalty"]) > 0:
@@ -1124,7 +1163,7 @@ def ablation_priority(item: dict[str, object]) -> tuple[float, list[str]]:
     elif str(item["usage_source"]) == "history":
         score += 0.5
         reasons.append("history-only usage evidence")
-    if float(item["confidence_score"]) < 0.55:
+    if float(item["confidence_score"]) < LOW_CONFIDENCE_THRESHOLD:
         score += 1
         reasons.append("low confidence")
     if str(item["action"]) not in {"keep", "keep-narrow", "keep-system"}:
@@ -1149,7 +1188,11 @@ def accuracy_impact(candidates: list[dict[str, object]], deferred: list[dict[str
         for item in deferred
         if item["kind"] == "general"
         and item["missing_ablation"]
-        and (float(item["final_score"]) < 6.0 or float(item["overlap_value"]) >= 0.65 or float(item["quality_penalty"]) >= 0.6)
+        and (
+            float(item["final_score"]) < SCORE_KEEP_NARROW_THRESHOLD
+            or float(item["overlap_value"]) >= HIGH_OVERLAP_THRESHOLD
+            or float(item["quality_penalty"]) >= QUALITY_BURDEN_HIGH_THRESHOLD
+        )
     ]
     if not candidates:
         level = "high"
