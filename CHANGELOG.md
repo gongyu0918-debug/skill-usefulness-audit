@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+## 0.3.21
+
+- Centralize shared verdict, overlap, confidence, burden, and community thresholds in `constants.py` so scoring, reporting, and community code cannot drift apart
+- Split the concise stdout report into per-language headline builders over one shared section builder, fixing an English "1 more skills" pluralization slip
+- Align the scoring rubric with runtime behavior: broad-trigger and script-failure thresholds, the 100-line "long reference" definition, community log1p normalization, and clearer confidence wording
+- Tighten the SKILL.md compatibility claim to the tested Claude Code install route and document the `risk_*`/`static_risk_*` and `local_score`/`total_score` JSON aliases
+- Remove dead ablation guards and duplicate inline literal sets; name the CJK codepoint ranges and evidence file-list limit
+
 ## 0.3.20
 
 - Reduce the multi-agent routing description while preserving installed-collection scope, explicit-request gating, and exclusions for listing-only, code-review, security-audit, and people-assessment requests
