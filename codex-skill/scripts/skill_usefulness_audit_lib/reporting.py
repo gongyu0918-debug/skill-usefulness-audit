@@ -504,7 +504,7 @@ def _deletion_evidence_parts(
 
     overlap = coerce_float(item.get("overlap_value"))
     peer = str(item.get("overlap_peer") or "").strip()
-    if overlap is not None and overlap >= 0.65:
+    if overlap is not None and overlap >= HIGH_OVERLAP_THRESHOLD:
         if normalized_language == "zh-CN":
             parts.append(f"和 {peer} 高度重叠" if peer else "和其他技能高度重叠")
         else:
@@ -515,7 +515,7 @@ def _deletion_evidence_parts(
         cases = coerce_int(ablation.get("cases")) or 0
         consistency = coerce_float(ablation.get("consistency_rate")) or 0.0
         better = coerce_float(ablation.get("better_rate")) or 0.0
-        if cases and consistency >= 0.85 and better <= 0.10:
+        if cases and consistency >= NO_IMPACT_CONSISTENCY_THRESHOLD and better <= NO_IMPACT_BETTER_THRESHOLD:
             parts.append(
                 "消融结果没有看到收益"
                 if normalized_language == "zh-CN"
@@ -1084,8 +1084,8 @@ def ablation_priority(item: dict[str, object]) -> tuple[float, list[str]]:
     consistency = float((ablation or {}).get("consistency_rate", 0.0)) if isinstance(ablation, dict) else 0.0
     better = float((ablation or {}).get("better_rate", 0.0)) if isinstance(ablation, dict) else 0.0
     has_review_signal = (
-        float(item["final_score"]) < 6.0
-        or float(item["overlap_value"]) >= 0.65
+        float(item["final_score"]) < SCORE_KEEP_NARROW_THRESHOLD
+        or float(item["overlap_value"]) >= HIGH_OVERLAP_THRESHOLD
         or float(item["quality_penalty"]) > 0
         or str(item["action"]) not in {"keep", "keep-narrow", "keep-system"}
     )
@@ -1097,19 +1097,19 @@ def ablation_priority(item: dict[str, object]) -> tuple[float, list[str]]:
     if cases >= 5:
         score += 1.0
         reasons.append("refresh existing ablation")
-        if consistency >= 0.85 and better <= 0.10:
+        if consistency >= NO_IMPACT_CONSISTENCY_THRESHOLD and better <= NO_IMPACT_BETTER_THRESHOLD:
             score += 1.0
             reasons.append("prior no-impact ablation")
     if item["missing_ablation"]:
         score += 2
         reasons.append("missing ablation")
-    if float(item["final_score"]) < 6.0:
+    if float(item["final_score"]) < SCORE_KEEP_NARROW_THRESHOLD:
         score += 2
         reasons.append("weak final score")
-    if float(item["overlap_value"]) >= 0.65:
+    if float(item["overlap_value"]) >= HIGH_OVERLAP_THRESHOLD:
         score += 2
         reasons.append("high overlap")
-    if float(item["quality_penalty"]) >= 0.6:
+    if float(item["quality_penalty"]) >= QUALITY_BURDEN_HIGH_THRESHOLD:
         score += 2
         reasons.append("high quality burden")
     elif float(item["quality_penalty"]) > 0:
@@ -1124,7 +1124,7 @@ def ablation_priority(item: dict[str, object]) -> tuple[float, list[str]]:
     elif str(item["usage_source"]) == "history":
         score += 0.5
         reasons.append("history-only usage evidence")
-    if float(item["confidence_score"]) < 0.55:
+    if float(item["confidence_score"]) < LOW_CONFIDENCE_THRESHOLD:
         score += 1
         reasons.append("low confidence")
     if str(item["action"]) not in {"keep", "keep-narrow", "keep-system"}:
@@ -1149,7 +1149,11 @@ def accuracy_impact(candidates: list[dict[str, object]], deferred: list[dict[str
         for item in deferred
         if item["kind"] == "general"
         and item["missing_ablation"]
-        and (float(item["final_score"]) < 6.0 or float(item["overlap_value"]) >= 0.65 or float(item["quality_penalty"]) >= 0.6)
+        and (
+            float(item["final_score"]) < SCORE_KEEP_NARROW_THRESHOLD
+            or float(item["overlap_value"]) >= HIGH_OVERLAP_THRESHOLD
+            or float(item["quality_penalty"]) >= QUALITY_BURDEN_HIGH_THRESHOLD
+        )
     ]
     if not candidates:
         level = "high"
