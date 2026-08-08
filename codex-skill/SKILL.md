@@ -1,7 +1,7 @@
 ---
 name: skill-usefulness-audit
 description: Audit installed agent skill collections for usage, overlap, cleanup, or a structure-only inventory. Use only on request; not for listing alone, code review, security audits, or people assessment.
-compatibility: AgentSkills-compatible; tested for Codex, OpenClaw, Hermes, and Claude Code. Requires Python 3.10+ for the bundled audit script.
+compatibility: AgentSkills-compatible; tested for Codex, OpenClaw, and Hermes, with install-route coverage for Claude Code. Requires Python 3.10+ for the bundled audit script.
 tags: ["audit","skills","ablation","agent-skills"]
 user-invocable: true
 disable-model-invocation: true
@@ -91,7 +91,7 @@ Match the user's language: clean Chinese for `zh-CN` and clean English for `en`,
 
 Copy the short report to chat verbatim, apart from making its evidence path clickable. Do not paste raw JSON or the full Markdown evidence unless the user asks. Read `references/report-narration-prompt.md` only when another agent or host must deliver an already-generated report.
 
-JSON includes `report_mode`, per-skill `score_breakdown`, `quality_penalty`, `quality_penalty_uncapped`, `quality_evidence`, `community_breakdown`, `action_advice`, and `risk_review`. It includes `ablation_plan` only when `--ablation-plan-out` is used.
+JSON includes `report_mode`, per-skill `score_breakdown`, `quality_penalty`, `quality_penalty_uncapped`, `quality_evidence`, `community_breakdown`, `action_advice`, and `risk_review`. It includes `ablation_plan` only when `--ablation-plan-out` is used. JSON emits both `risk_*` and `static_risk_*` with identical values, and `total_score` as an alias of `local_score`; treat `risk_*` and `local_score` as canonical.
 
 Keep deletion advice conservative for system or host-core skills, and prefer narrowing or merging when overlapping skills still serve distinct host integrations.
 
