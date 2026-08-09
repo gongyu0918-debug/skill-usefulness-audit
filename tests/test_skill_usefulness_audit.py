@@ -3429,8 +3429,8 @@ class SkillUsefulnessAuditTests(unittest.TestCase):
         ablation_protocol = (reference_root / "ablation-protocol.md").read_text(encoding="utf-8")
         narration_prompt = (reference_root / "report-narration-prompt.md").read_text(encoding="utf-8")
 
-        # Validated 0.3.19 ceilings guard loaded context, while semantic checks below prevent size-only deletion.
-        SCORING_RUBRIC_MAX_CONTEXT_UNITS = 2_920
+        # Validated 0.3.22 ceilings guard loaded context, while semantic checks below prevent size-only deletion.
+        SCORING_RUBRIC_MAX_CONTEXT_UNITS = 2_750
         ABLATION_PROTOCOL_MAX_CONTEXT_UNITS = 725
         NARRATION_PROMPT_MAX_CONTEXT_UNITS = 215
         self.assertLessEqual(
