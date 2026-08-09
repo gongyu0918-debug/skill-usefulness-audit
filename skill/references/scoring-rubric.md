@@ -22,8 +22,6 @@
 - `final_score = clamp(local_score - quality_penalty, 0.0, 10.0)`
 - `risk_level` / `static_risk_level`: `none / low / medium / high`
 
-Keep community prior and risk separate from `local_score`; use them with quality burden to shape review and action.
-
 ## 1. Usage Score (`0.0-3.0`)
 
 Prefer direct host usage logs.
@@ -67,8 +65,6 @@ Use transcript mentions only as weaker fallback evidence.
 - `0.45`: transcript-history fallback based on `suspected_invocations`
 - `0.00`: missing usage evidence
 
-Clamp the final usage score to `0.0-3.0`.
-
 ## 2. Uniqueness Score (`0.0-3.0`)
 
 Measure the highest functional-overlap similarity against any other installed skill using descriptions, headings, and resource names.
@@ -103,7 +99,6 @@ Adjustments:
 
 - add `1.0` when `better_rate - worse_rate >= 0.30`
 - subtract `1.0` when `worse_rate > better_rate`
-- clamp the final impact score to `0.0-4.0`
 
 When ablation is missing, use low-evidence score `1.0` for zero-call skills.
 For skills with direct usage evidence but no ablation yet, keep temporary neutral score `2.0` and lower confidence.
@@ -119,7 +114,6 @@ Use protected-capability scoring instead:
 - add `0.5` when calls `>= 3`
 - subtract `1.0` when highest overlap `>= 0.75`
 - subtract `0.5` when calls are `0`
-- clamp the final impact score to `0.0-4.0`
 
 ## 4. Confidence Score (`0.0-1.0`)
 
@@ -137,8 +131,6 @@ Add:
 - `0.10` when more than one skill is in scope
 - `0.05` when only one skill exists in scope
 - `0.10` when community metadata exists
-
-Clamp the final confidence score to `0.0-1.0`.
 
 ## 5. Quality Penalty (`0.0-2.5`)
 
@@ -272,5 +264,3 @@ Evaluate top to bottom; the first matching rule wins.
 | community prior `>= 0.6` | `review-vs-community` |
 | score `< 3.0` | `delete` |
 | otherwise, including overlap `>= 0.65` with calls `<= 1` | `merge-delete` |
-
-`delete`, `merge-delete`, and `quarantine-review` are report recommendations only. They are never permission for automatic deletion, isolation, or disabling without human review.
