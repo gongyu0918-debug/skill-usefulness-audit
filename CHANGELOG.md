@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 0.3.22
+
+- Trim scoring-rubric context load from 2891 to 2674 units: remove score-range restatements already fixed by section headers, safety prose duplicated in SKILL.md, emit-field enumerations owned by code and contract tests, and an overlong static-risk disclaimer
+- Ratchet the rubric context ceiling to 2750 units so the reduced reference budget cannot silently regrow
+- Update the skills.sh collection package to the current release lineage
+
 ## 0.3.21
 
 - Centralize shared verdict, overlap, confidence, burden, and community thresholds in `constants.py` so scoring, reporting, and community code cannot drift apart
