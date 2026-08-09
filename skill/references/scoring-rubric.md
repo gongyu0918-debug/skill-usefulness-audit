@@ -210,7 +210,7 @@ Normalization: rating divides by `5.0`; volume signals use `log1p` with saturati
 Run static scans against runnable scripts and resource files.
 Only fenced code blocks in `SKILL.md` and directly linked Markdown references are scanned as commands; prose outside fences and unlinked references are not command-scanned.
 Credential-like content checks still cover `SKILL.md`, scripts, assets, references, and root text files without echoing matched values.
-This is lint-style evidence only. It cannot prove a skill is safe, because indirection, dynamic imports, encoded payloads, aliases, or external downloads can evade simple pattern matching.
+This is lint-style evidence only; it cannot prove a skill is safe.
 
 Typical flags: `curl-pipe-shell`, `dynamic-exec`, `protected-path-access`, `persistence-hook`, `external-post`, `shell-exec`, `network-download`, and `base64-payload`.
 
