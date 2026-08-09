@@ -188,7 +188,6 @@ Scan installed skill files:
 - `script-import-error`: `0.50` when Python scripts import modules missing from the local environment or bundle
 
 Clamp `static_quality_penalty` to `0.0-1.4`, then clamp the combined `quality_penalty` to `0.0-2.5`.
-Emit `quality_flags`, `quality_evidence`, `resource_metrics`, `quality_penalty_uncapped`, and `score_breakdown.quality`.
 
 ## 6. Community Prior Score (`0.0-1.0`)
 
@@ -205,8 +204,6 @@ Weighted components:
 - `0.10`: maintenance freshness from `last_updated`
 
 Normalization: rating divides by `5.0`; volume signals use `log1p` with saturation `5000` (current), `20000` (all-time), `250` (trending, stars), and `100` (comments); maintenance scores `1.0/0.7/0.4/0.1` at `<=180/<=365/<=730/>730` days.
-
-Use it to rank review priority and benchmark replacements. Emit `community_breakdown` in JSON so users can see which registry signals contributed.
 
 ## 7. Static Risk Level
 
