@@ -361,7 +361,14 @@ QUALITY_REASON_ZH_CN = {
 }
 
 
+def chinese_only_report_profile_enabled() -> bool:
+    profile = str(os.environ.get(REPORT_PROFILE_ENV, "") or "").strip().lower().replace("_", "-")
+    return profile == REPORT_PROFILE_ZH_CN_ONLY.lower()
+
+
 def normalize_report_language(value: object) -> str:
+    if chinese_only_report_profile_enabled():
+        return "zh-CN"
     raw = str(value or "auto").strip()
     if not raw:
         return "en"

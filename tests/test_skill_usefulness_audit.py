@@ -2639,6 +2639,31 @@ class SkillUsefulnessAuditTests(unittest.TestCase):
         ):
             self.assertEqual(reporting.normalize_report_language("auto"), "zh-CN")
 
+    def test_chinese_only_report_profile_forces_zh_and_rejects_english_cli_choice(self) -> None:
+        profile_env = {
+            AUDIT_MODULE.REPORT_PROFILE_ENV: AUDIT_MODULE.REPORT_PROFILE_ZH_CN_ONLY,
+            "SKILL_AUDIT_REPORT_LANGUAGE": "en",
+        }
+        with mock.patch.dict(os.environ, profile_env):
+            self.assertEqual(AUDIT_MODULE.normalize_report_language("en"), "zh-CN")
+            parser = AUDIT_MODULE.build_parser()
+            default_args = parser.parse_args(["audit"])
+            self.assertEqual(default_args.report_language, "zh-CN")
+            audit_subparser = next(
+                action.choices["audit"]
+                for action in parser._actions
+                if isinstance(getattr(action, "choices", None), dict) and "audit" in action.choices
+            )
+            language_action = next(
+                action for action in audit_subparser._actions if "--report-language" in action.option_strings
+            )
+            self.assertEqual(tuple(language_action.choices or ()), ("zh-CN",))
+
+        with mock.patch.dict(os.environ, {AUDIT_MODULE.REPORT_PROFILE_ENV: ""}):
+            parser = AUDIT_MODULE.build_parser()
+            english_args = parser.parse_args(["audit", "--report-language", "en"])
+            self.assertEqual(english_args.report_language, "en")
+
     def test_markdown_report_lists_skipped_skill_directories_with_reason(self) -> None:
         skills_root = self.tempdir / "skills"
         write_skill(skills_root, "clean-keeper", "Summarize project notes into concise action lists.")

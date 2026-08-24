@@ -860,15 +860,23 @@ def build_parser() -> argparse.ArgumentParser:
     audit_parser.add_argument("--ablation-file", action="append", help="JSON or JSONL file with ablation cases.")
     audit_parser.add_argument("--community-file", action="append", help="Offline JSON/JSONL/CSV/TSV file with registry metrics.")
     audit_parser.add_argument("--markdown-out", help="Write the full Markdown evidence report to this file.")
-    audit_parser.add_argument(
-        "--report-language",
-        default="auto",
-        help=(
-            "Summary and Markdown evidence language: auto, en, or zh-CN. Auto reads "
-            "SKILL_AUDIT_REPORT_LANGUAGE or the "
-            "process locale; unsupported or unclear values fall back to English."
-        ),
-    )
+    if chinese_only_report_profile_enabled():
+        audit_parser.add_argument(
+            "--report-language",
+            default="zh-CN",
+            choices=("zh-CN",),
+            help="Report language is fixed to zh-CN by this package profile.",
+        )
+    else:
+        audit_parser.add_argument(
+            "--report-language",
+            default="auto",
+            help=(
+                "Summary and Markdown evidence language: auto, en, or zh-CN. Auto reads "
+                "SKILL_AUDIT_REPORT_LANGUAGE or the "
+                "process locale; unsupported or unclear values fall back to English."
+            ),
+        )
     audit_parser.add_argument("--json-out", help="Write machine-readable JSON output to this file.")
     audit_parser.add_argument("--ablation-plan-out", help="Write a cost-efficient ablation plan JSON file.")
     audit_parser.add_argument(
