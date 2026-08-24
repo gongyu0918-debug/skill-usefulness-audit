@@ -19,7 +19,7 @@ from pathlib import Path
 from .risk_signatures import RISK_RULES
 
 
-REPORT_PROFILE_ENV = "SKILL_AUDIT_REPORT_PROFILE"
+REPORT_PROFILE_FILE = Path("config") / "report-profile"
 REPORT_PROFILE_ZH_CN_ONLY = "zh-CN-only"
 
 

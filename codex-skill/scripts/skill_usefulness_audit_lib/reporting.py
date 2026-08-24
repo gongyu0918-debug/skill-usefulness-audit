@@ -361,9 +361,18 @@ QUALITY_REASON_ZH_CN = {
 }
 
 
+def active_report_profile() -> str:
+    profile_path = Path(__file__).resolve().parents[2] / REPORT_PROFILE_FILE
+    try:
+        if not profile_path.is_file():
+            return ""
+        return read_text(profile_path).strip().lower().replace("_", "-")
+    except OSError:
+        return ""
+
+
 def chinese_only_report_profile_enabled() -> bool:
-    profile = str(os.environ.get(REPORT_PROFILE_ENV, "") or "").strip().lower().replace("_", "-")
-    return profile == REPORT_PROFILE_ZH_CN_ONLY.lower()
+    return active_report_profile() == REPORT_PROFILE_ZH_CN_ONLY.lower()
 
 
 def normalize_report_language(value: object) -> str:

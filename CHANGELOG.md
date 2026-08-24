@@ -4,8 +4,8 @@
 
 ## 0.3.24
 
-- Add an opt-in `zh-CN-only` report profile so localized packages can remove English report output without forking scoring or reporting code
-- Keep the default GitHub and ClawHub editions bilingual; the new profile has no effect unless a package entry explicitly enables it
+- Add an opt-in `zh-CN-only` package marker so localized packages can remove English report output without forking scoring or reporting code
+- Keep the default GitHub and ClawHub editions bilingual; only packages carrying `config/report-profile` enable the restricted profile
 
 ## 0.3.22
 
