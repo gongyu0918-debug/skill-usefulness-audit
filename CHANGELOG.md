@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 0.3.24
+
+- Add an opt-in `zh-CN-only` report profile so localized packages can remove English report output without forking scoring or reporting code
+- Keep the default GitHub and ClawHub editions bilingual; the new profile has no effect unless a package entry explicitly enables it
+
 ## 0.3.22
 
 - Trim scoring-rubric context load from 2891 to 2674 units: remove score-range restatements already fixed by section headers, safety prose duplicated in SKILL.md, emit-field enumerations owned by code and contract tests, and an overlong static-risk disclaimer
