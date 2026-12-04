@@ -1,6 +1,2 @@
 __pycache__/
 *.pyc
-.pytest_cache/
-test-output/
-.test-tmp/
-dist/

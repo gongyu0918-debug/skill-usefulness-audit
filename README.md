@@ -1,64 +1,32 @@
 # skill-usefulness-audit
 
-[![Release](https://img.shields.io/github/v/release/gongyu0918-debug/skill-usefulness-audit)](https://github.com/gongyu0918-debug/skill-usefulness-audit/releases/latest)
-[![ClawHub](https://img.shields.io/badge/ClawHub-skill--usefulness--audit-f97316)](https://clawhub.ai/gongyu0918-debug/skills/skill-usefulness-audit)
-[![SkillHub](https://img.shields.io/badge/SkillHub-skill--usefulness--audit-2563eb)](https://skillhub.cn/skills/skill-usefulness-audit)
-[![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
+Audit your installed agent skills to see what you actually use, how many always-on tokens they cost, and what can be trimmed or removed.
 
-An installed skill should justify the context it uses and the maintenance it requires.
+## What it does
 
-Skill Usefulness Audit shows which agent skills are used, which ones overlap, and which ones may no longer be worth keeping. It starts with a short natural-language report and can save the full evidence as Markdown.
+- Measures the always-on entry token cost of your installed skills across hosts.
+- Counts real recent usage (30-day / 90-day sessions and last-used date) from local session logs.
+- Surfaces overlap, unused high-token skills, and basic hygiene issues (broken references, Python syntax errors, leaked secrets) in a short natural-language report.
 
-## What it checks
+## How to use
 
-- Recent and lifetime usage, with transcript mentions treated as weak evidence.
-- Functional overlap and duplicate installs.
-- Side-by-side results with and without an eligible general skill.
-- Context cost, bundle size, maintenance burden, and broken resources.
-- Confidence and missing evidence behind every recommendation.
-
-The audit never changes installed skills. Cleanup actions remain recommendations for manual review.
-
-## Install
-
-| Host | Route |
-| --- | --- |
-| OpenClaw | `openclaw skills install @gongyu0918-debug/skill-usefulness-audit` |
-| Codex | Copy `codex-skill/` into your Codex skills directory. |
-| Hermes | Copy `codex-skill/` to `~/.hermes/skills/skill-usefulness-audit/`. |
-| Claude Code | Copy `codex-skill/` to `~/.claude/skills/skill-usefulness-audit/`. |
-
-The `skill/` directory is the generated OpenClaw package. The multi-agent source is in `codex-skill/`.
-
-## Quick start
+Install via AgentSkills CLI:
 
 ```bash
-python codex-skill/scripts/skill_usefulness_audit.py audit \
-  --markdown-out ./skill-audit-report.md
+npx skills add gongyu0918-debug/skill-usefulness-audit
 ```
 
-This prints the short report and writes the detailed evidence to `skill-audit-report.md`. Use `--report-language zh-CN` for Chinese or `--report-language en` for English.
+Or copy this repository into your agent's skills directory (`~/.agents/skills/`, `~/.claude/skills/`, `~/.codex/skills/`, `~/.openclaw/skills/`), then ask your agent:
 
-A structure-only run is useful for inventory, but it is not enough to justify deletion. Add a `--usage-file` when real usage records are available. Ablation is reserved for selected general skills near a decision boundary; API and tool skills are not judged by pretending they are unavailable.
+> Audit my installed skills.
 
-## Output
+Standalone CLI (Python 3.10+, standard library only):
 
-The first paragraph gives the number of audited skills and the estimated characters and tokens loaded from their entry descriptions. The rest explains, in plain language, what is commonly used, what needs more evidence, and what deserves a closer look.
+```bash
+python3 scripts/audit.py
+```
 
-The optional Markdown report contains scores, evidence gaps, overlap details, burden, and static risk notes. JSON is available for tools that need structured data.
+## How it works
 
-## Repository
-
-| Path | Contents |
-| --- | --- |
-| `codex-skill/` | Multi-agent runtime source |
-| `skill/` | Generated OpenClaw package |
-| `docs/` | Usage, maintenance, and review evidence |
-| `scripts/` | Packaging and maintenance tools |
-| `tests/` | Regression suite |
-
-See the [usage guide](docs/usage.md), [maintainer guide](docs/maintainer-guide.md), [review archive](docs/reviews/README.md), and [changelog](CHANGELOG.md).
-
-## License
-
-The repository and `codex-skill/` use the [MIT License](LICENSE). The generated `skill/` package keeps its separate MIT-0 license.
+1. **`scripts/audit.py`** scans installed skill roots across hosts (following symlinks and deduplicating by realpath), counts entry/body/reference tokens, runs basic hygiene checks, and scans local JSONL session logs (Antigravity, Claude Code, Codex, OpenClaw, Hermes) read-only for actual `SKILL.md` loads and explicit skill invocations while ignoring system-prompt skill lists.
+2. **`SKILL.md`** hands that structured data to your agent, which handles semantic overlap across languages, distinguishes tool/API capabilities from pure-prompt skills, and delivers a concise natural-language recommendation.

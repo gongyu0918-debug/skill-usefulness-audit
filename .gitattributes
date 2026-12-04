@@ -1,4 +1,0 @@
-skill/** text eol=lf
-codex-skill/** text eol=lf
-scripts/*.py text eol=lf
-tests/*.py text eol=lf
