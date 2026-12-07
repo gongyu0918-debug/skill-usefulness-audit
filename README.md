@@ -1,32 +1,24 @@
 # skill-usefulness-audit
 
-Audit your installed agent skills to see what you actually use, how many always-on tokens they cost, and what can be trimmed or removed.
+See which of your installed agent skills you actually use, how much context they quietly eat every turn, and which ones are worth trimming or dropping.
 
 ## What it does
 
-- Measures the always-on entry token cost of your installed skills across hosts.
-- Counts real recent usage (30-day / 90-day sessions and last-used date) from local session logs.
-- Surfaces overlap, unused high-token skills, and basic hygiene issues (broken references, Python syntax errors, leaked secrets) in a short natural-language report.
+Every installed skill loads its description into every conversation, whether you use it or not. This skill gives you a short, plain-language checkup:
+
+- **Context cost** — how many always-on tokens your installed skills spend on every turn.
+- **Real usage** — which skills actually ran in the last 30 / 90 days and when each was last used, read locally from your session history.
+- **Cleanup advice** — overlapping skills, unused high-token skills, and broken files (dead links, Python syntax errors, or accidentally bundled secrets), without flagging specialized tools or APIs just because they run rarely.
 
 ## How to use
 
-Install via AgentSkills CLI:
-
-```bash
-npx skills add gongyu0918-debug/skill-usefulness-audit
-```
-
-Or copy this repository into your agent's skills directory (`~/.agents/skills/`, `~/.claude/skills/`, `~/.codex/skills/`, `~/.openclaw/skills/`), then ask your agent:
+Add this skill to your agent, then ask:
 
 > Audit my installed skills.
 
-Standalone CLI (Python 3.10+, standard library only):
-
-```bash
-python3 scripts/audit.py
-```
+It is strictly read-only—it never deletes or edits any skill on its own.
 
 ## How it works
 
-1. **`scripts/audit.py`** scans installed skill roots across hosts (following symlinks and deduplicating by realpath), counts entry/body/reference tokens, runs basic hygiene checks, and scans local JSONL session logs (Antigravity, Claude Code, Codex, OpenClaw, Hermes) read-only for actual `SKILL.md` loads and explicit skill invocations while ignoring system-prompt skill lists.
-2. **`SKILL.md`** hands that structured data to your agent, which handles semantic overlap across languages, distinguishes tool/API capabilities from pure-prompt skills, and delivers a concise natural-language recommendation.
+1. A lightweight, zero-dependency Python script gathers the objective facts locally: installed skills across your agents (including symlinks), their token sizes, basic file checks, and real activations from local session logs (ignoring system-prompt skill lists).
+2. Your agent reads that summary and handles the judgment—spotting overlap across languages, separating specialized tools from plain-prompt skills, and replying with a concise recommendation in your language.
